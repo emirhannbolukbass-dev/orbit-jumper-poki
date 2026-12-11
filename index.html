@@ -2268,76 +2268,257 @@
         }
 
         // =========================================
-        // GAME CONSTANTS & PLANET THEMES
+        // GAME CONSTANTS & PHOTOREALISTIC PLANET THEMES
         // =========================================
         const PLANET_THEMES = [
             {
-                name: 'solar',
-                light: '#FFE799',
-                base: '#F5C451',
-                dark: '#C48625',
-                accent: 'rgba(155, 98, 18, 0.26)',
-                highlight: 'rgba(255, 250, 224, 0.45)',
-                orbitColor: '#F5C451',
-                style: 'cratered'
+                name: 'lunarBronze',
+                light: '#FFE0A8',
+                base: '#C49A6C',
+                dark: '#261A12',
+                cHigh: [216, 182, 144],
+                cMid: [140, 102, 70],
+                cLow: [58, 40, 28],
+                rimCol: [255, 222, 166],
+                orbitColor: '#E5B87A',
+                style: 'cratered',
+                seed: 11
             },
             {
-                name: 'mint',
-                light: '#CCF7E5',
-                base: '#7CDAB8',
-                dark: '#3E967B',
-                accent: 'rgba(30, 102, 82, 0.24)',
-                highlight: 'rgba(232, 255, 246, 0.42)',
+                name: 'jadeTitan',
+                light: '#B8F0DC',
+                base: '#5DA690',
+                dark: '#102420',
+                cHigh: [154, 214, 194],
+                cMid: [66, 128, 112],
+                cLow: [24, 54, 48],
+                rimCol: [176, 244, 222],
                 orbitColor: '#7CDAB8',
-                style: 'cratered'
+                style: 'cratered',
+                seed: 29
             },
             {
-                name: 'coral',
-                light: '#FFB196',
-                base: '#E67A60',
-                dark: '#9E4234',
-                accent: 'rgba(255, 225, 210, 0.22)',
-                highlight: 'rgba(255, 232, 220, 0.38)',
-                ringColor: '#F2B591',
-                ringShadow: 'rgba(120, 48, 36, 0.35)',
-                orbitColor: '#F09A7E',
-                style: 'ringed'
+                name: 'amberSaturn',
+                light: '#FFD9A0',
+                base: '#C98A55',
+                dark: '#2A180D',
+                cHigh: [232, 190, 134],
+                cMid: [162, 108, 64],
+                cLow: [74, 46, 28],
+                rimCol: [255, 214, 152],
+                ringColor: '#DEC09A',
+                orbitColor: '#E8A872',
+                style: 'ringed',
+                seed: 47
             },
             {
-                name: 'azure',
-                light: '#9EDEFF',
-                base: '#52A8E5',
-                dark: '#256099',
-                accent: 'rgba(225, 247, 255, 0.26)',
-                highlight: 'rgba(220, 245, 255, 0.42)',
+                name: 'europaIce',
+                light: '#B5E4FF',
+                base: '#4C8CC4',
+                dark: '#0D1F38',
+                cHigh: [186, 226, 250],
+                cMid: [72, 134, 188],
+                cLow: [22, 52, 88],
+                rimCol: [168, 224, 255],
                 orbitColor: '#6EC2FF',
-                style: 'banded'
+                style: 'banded',
+                seed: 63
             },
             {
-                name: 'amethyst',
-                light: '#DBC2FF',
-                base: '#A284E0',
-                dark: '#5E4499',
-                accent: 'rgba(66, 42, 122, 0.28)',
-                highlight: 'rgba(240, 230, 255, 0.38)',
+                name: 'obsidianViolet',
+                light: '#D9C2FF',
+                base: '#8465B8',
+                dark: '#18102C',
+                cHigh: [186, 156, 232],
+                cMid: [104, 74, 156],
+                cLow: [38, 26, 66],
+                rimCol: [216, 190, 255],
                 orbitColor: '#B89CF0',
-                style: 'cratered'
+                style: 'cratered',
+                seed: 81
             },
             {
-                name: 'terracotta',
-                light: '#FFA4A8',
-                base: '#DF6472',
-                dark: '#912D3F',
-                accent: 'rgba(255, 216, 220, 0.22)',
-                highlight: 'rgba(255, 228, 230, 0.38)',
-                ringColor: '#F7C2A8',
-                ringShadow: 'rgba(115, 34, 48, 0.35)',
-                orbitColor: '#F0828F',
-                style: 'ringed'
+                name: 'marsRinged',
+                light: '#FFB899',
+                base: '#C25F46',
+                dark: '#26100C',
+                cHigh: [222, 132, 98],
+                cMid: [150, 72, 52],
+                cLow: [64, 28, 22],
+                rimCol: [255, 186, 148],
+                ringColor: '#D8A98E',
+                orbitColor: '#E8846A',
+                style: 'ringed',
+                seed: 97
             }
         ];
         const COLORS = PLANET_THEMES.map(t => t.orbitColor);
         const POWERUP_TYPES = ['shield', 'slow', 'double', 'magnet'];
+
+        // =========================================
+        // PROCEDURAL PHOTOREALISTIC PLANET TEXTURE CACHE
+        // =========================================
+        function hash2D(ix, iy, seed) {
+            let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+            n = (n ^ (n >>> 13)) >>> 0;
+            n = Math.imul(n, 1274126177) >>> 0;
+            return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+        }
+
+        function valueNoise(x, y, seed) {
+            const ix = Math.floor(x), iy = Math.floor(y);
+            const fx = x - ix, fy = y - iy;
+            const ux = fx * fx * (3 - 2 * fx);
+            const uy = fy * fy * (3 - 2 * fy);
+            const a = hash2D(ix, iy, seed);
+            const b = hash2D(ix + 1, iy, seed);
+            const c = hash2D(ix, iy + 1, seed);
+            const d = hash2D(ix + 1, iy + 1, seed);
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        function fbmNoise(x, y, seed, octaves = 4) {
+            let val = 0, amp = 0.5, freq = 1;
+            for (let i = 0; i < octaves; i++) {
+                val += amp * valueNoise(x * freq, y * freq, seed + i * 17);
+                freq *= 2.05;
+                amp *= 0.5;
+            }
+            return val;
+        }
+
+        function buildRealisticPlanetSprite(theme) {
+            const size = 128;
+            const off = document.createElement('canvas');
+            off.width = size;
+            off.height = size;
+            const octx = off.getContext('2d');
+            if (!octx || typeof octx.createImageData !== 'function') return null;
+
+            const img = octx.createImageData(size, size);
+            const data = img.data;
+            const half = size * 0.5;
+            const rad = half - 2;
+
+            // Sun light from top-right (matches start-bg.jpg rim lighting)
+            const lx = 0.62, ly = -0.56, lz = 0.55;
+
+            // Pre-generate deterministic surface craters for cratered worlds
+            const craters = [];
+            if (theme.style === 'cratered') {
+                for (let i = 0; i < 14; i++) {
+                    const a = hash2D(i, 1, theme.seed) * Math.PI * 2;
+                    const dist = Math.sqrt(hash2D(i, 2, theme.seed)) * 0.82;
+                    craters.push({
+                        x: Math.cos(a) * dist,
+                        y: Math.sin(a) * dist,
+                        r: 0.06 + hash2D(i, 3, theme.seed) * 0.14
+                    });
+                }
+            }
+
+            const [hR, hG, hB] = theme.cHigh;
+            const [mR, mG, mB] = theme.cMid;
+            const [lR, lG, lB] = theme.cLow;
+            const [rimR, rimG, rimB] = theme.rimCol;
+
+            for (let py = 0; py < size; py++) {
+                const ny = (py + 0.5 - half) / rad;
+                for (let px = 0; px < size; px++) {
+                    const nx = (px + 0.5 - half) / rad;
+                    const r2 = nx * nx + ny * ny;
+                    if (r2 > 1.0) continue;
+
+                    const nz = Math.sqrt(Math.max(0, 1.0 - r2));
+                    // Anti-aliased soft outer sphere edge
+                    const edgeAlpha = r2 > 0.94 ? Math.max(0, (1.0 - Math.sqrt(r2)) / 0.03) : 1.0;
+
+                    // Spherical UV coordinates so surface texture curves naturally around the globe
+                    const u = Math.atan2(nx, nz) * 1.45;
+                    const v = Math.asin(Math.max(-1, Math.min(1, ny))) * 1.45;
+
+                    let n;
+                    let craterShade = 0;
+
+                    if (theme.style === 'banded' || theme.style === 'ringed') {
+                        const warp = fbmNoise(u * 2.2, v * 2.2, theme.seed, 2) * 0.55;
+                        const bandWave = 0.5 + 0.5 * Math.sin((v * 5.2 + warp * 3.1) * Math.PI * 0.5);
+                        const micro = fbmNoise(u * 5.5, v * 5.5, theme.seed + 31, 2);
+                        n = bandWave * 0.65 + micro * 0.35;
+                    } else {
+                        const broad = fbmNoise(u * 1.9, v * 1.9, theme.seed, 3);
+                        const detail = fbmNoise(u * 6.5, v * 6.5, theme.seed + 41, 2);
+                        n = broad * 0.72 + detail * 0.28;
+
+                        // Subtle dark basalt maria patches
+                        if (broad < 0.42) {
+                            n *= 0.76;
+                        }
+
+                        // Realistic 3D craters with shadow interior and lit rim
+                        for (let ci = 0; ci < craters.length; ci++) {
+                            const cr = craters[ci];
+                            const cdx = nx - cr.x;
+                            const cdy = ny - cr.y;
+                            const cd = Math.sqrt(cdx * cdx + cdy * cdy);
+                            if (cd < cr.r) {
+                                const rel = cd / cr.r;
+                                const dirLight = (cdx * lx + cdy * ly) / (cd + 0.001);
+                                if (rel < 0.82) {
+                                    // Bowl interior (darker on sun-facing inner wall, brighter opposite)
+                                    craterShade -= (0.22 + dirLight * 0.14) * (1 - rel * 0.5);
+                                } else {
+                                    // Raised crater rim highlight
+                                    craterShade += (0.14 + dirLight * 0.1) * (1 - (rel - 0.82) / 0.18);
+                                }
+                            }
+                        }
+                    }
+
+                    n = Math.max(0, Math.min(1, n + craterShade));
+
+                    // Mix 3-stop rocky/atmospheric albedo
+                    let aR, aG, aB;
+                    if (n < 0.5) {
+                        const t = n * 2;
+                        aR = lR + (mR - lR) * t;
+                        aG = lG + (mG - lG) * t;
+                        aB = lB + (mB - lB) * t;
+                    } else {
+                        const t = (n - 0.5) * 2;
+                        aR = mR + (hR - mR) * t;
+                        aG = mG + (hG - mG) * t;
+                        aB = mB + (hB - mB) * t;
+                    }
+
+                    // 3D Lambertian lighting + deep shadow terminator
+                    const ndotl = nx * lx + ny * ly + nz * lz;
+                    const diff = Math.max(0, Math.min(1, (ndotl + 0.18) / 1.05));
+                    const lightIntensity = 0.07 + Math.pow(diff, 1.35) * 1.08;
+
+                    // Fresnel atmospheric rim light on the sunlit edge
+                    const fresnel = Math.pow(1 - nz, 2.7) * Math.max(0, ndotl + 0.32);
+
+                    let outR = aR * lightIntensity + rimR * fresnel * 0.72;
+                    let outG = aG * lightIntensity + rimG * fresnel * 0.72;
+                    let outB = aB * lightIntensity + rimB * fresnel * 0.72;
+
+                    const idx = (py * size + px) * 4;
+                    data[idx] = Math.min(255, Math.max(0, outR));
+                    data[idx + 1] = Math.min(255, Math.max(0, outG));
+                    data[idx + 2] = Math.min(255, Math.max(0, outB));
+                    data[idx + 3] = Math.min(255, Math.round(edgeAlpha * 255));
+                }
+            }
+
+            octx.putImageData(img, 0, 0);
+            return off;
+        }
+
+        const PLANET_SPRITES = {};
+        PLANET_THEMES.forEach(theme => {
+            PLANET_SPRITES[theme.name] = buildRealisticPlanetSprite(theme);
+        });
 
         // =========================================
         // BIOMES (deep cinematic cosmos + warm golden/nebula wisps)
@@ -4076,19 +4257,37 @@
 
             _drawRingHalf(ctx, pr, backHalf) {
                 const { rx, ry } = this.getRingRadii();
+                const startA = backHalf ? Math.PI : 0;
+                const endA = backHalf ? Math.PI * 2 : Math.PI;
+                const col = this.theme.ringColor || this.color;
+
                 ctx.save();
                 ctx.translate(this.x, this.y);
                 ctx.rotate(this.ringTilt);
-                ctx.beginPath();
-                if (backHalf) {
-                    ctx.ellipse(0, 0, rx, ry, 0, Math.PI, Math.PI * 2);
-                } else {
-                    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI);
-                }
-                ctx.strokeStyle = this.theme.ringColor || this.color;
-                ctx.lineWidth = Math.max(2.5, pr * 0.14);
                 ctx.lineCap = 'butt';
+
+                // Delicate multi-strand dusty ring (matches the thin-ring Start screen art)
+                ctx.strokeStyle = col;
+                ctx.globalAlpha *= backHalf ? 0.35 : 0.48;
+                ctx.lineWidth = Math.max(1.2, pr * 0.055);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, startA, endA);
                 ctx.stroke();
+
+                ctx.globalAlpha *= 1.35;
+                ctx.lineWidth = Math.max(1.6, pr * 0.065);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, rx, ry, 0, startA, endA);
+                ctx.stroke();
+
+                ctx.globalAlpha *= 0.55;
+                ctx.lineWidth = Math.max(0.9, pr * 0.035);
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, rx * 1.07, ry * 1.07, 0, startA, endA);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
                 ctx.restore();
             }
 
@@ -4096,7 +4295,7 @@
                 const t = this.theme;
                 const isRinged = this.hasRing();
 
-                // Back half of planetary ring (behind the sphere)
+                // Back half of delicate planetary ring (behind the sphere)
                 if (isRinged) {
                     this._drawRingHalf(ctx, pr, true);
                 }
@@ -4109,82 +4308,39 @@
                     ctx.restore();
                 }
 
-                // Subtle atmospheric halo around the planet
-                const halo = ctx.createRadialGradient(this.x, this.y, pr * 0.85, this.x, this.y, pr * 1.38);
-                halo.addColorStop(0, t.base + '33');
+                // Warm top-right atmospheric rim halo (matches Start screen lighting)
+                const halo = ctx.createRadialGradient(
+                    this.x + pr * 0.24, this.y - pr * 0.24, pr * 0.72,
+                    this.x, this.y, pr * 1.36
+                );
+                halo.addColorStop(0, t.light + '40');
+                halo.addColorStop(0.55, t.base + '18');
                 halo.addColorStop(1, t.base + '00');
                 ctx.fillStyle = halo;
                 ctx.beginPath();
-                ctx.arc(this.x, this.y, pr * 1.38, 0, Math.PI * 2);
+                ctx.arc(this.x, this.y, pr * 1.36, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Clipped planet sphere
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, pr, 0, Math.PI * 2);
-                ctx.clip();
-
-                // 3D sphere shading (top-left warm light -> base -> bottom-right shadow)
-                const bodyGrad = ctx.createRadialGradient(
-                    this.x - pr * 0.34,
-                    this.y - pr * 0.34,
-                    pr * 0.12,
-                    this.x,
-                    this.y,
-                    pr * 1.12
-                );
-                bodyGrad.addColorStop(0, t.light);
-                bodyGrad.addColorStop(0.55, t.base);
-                bodyGrad.addColorStop(1, t.dark);
-                ctx.fillStyle = bodyGrad;
-                ctx.fillRect(this.x - pr, this.y - pr, pr * 2, pr * 2);
-
-                // Surface details: atmospheric bands or craters
-                if (t.style === 'banded' || t.style === 'ringed') {
-                    ctx.save();
-                    ctx.translate(this.x, this.y);
-                    ctx.rotate(this.bandAngle);
-                    ctx.fillStyle = t.accent;
-                    for (const b of this.bands) {
-                        ctx.fillRect(-pr * 1.2, b.y * pr, pr * 2.4, b.h * pr);
-                    }
-                    ctx.restore();
+                // Draw pre-rendered high-res photorealistic planet texture sprite
+                const sprite = PLANET_SPRITES[t.name];
+                if (sprite) {
+                    const drawSize = pr * 2.04;
+                    ctx.drawImage(sprite, this.x - drawSize * 0.5, this.y - drawSize * 0.5, drawSize, drawSize);
                 } else {
-                    for (const c of this.craters) {
-                        const cx = this.x + c.ox * pr;
-                        const cy = this.y + c.oy * pr;
-                        const cr = c.sr * pr;
-                        // Crater inner shadow
-                        ctx.fillStyle = t.accent;
-                        ctx.beginPath();
-                        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-                        ctx.fill();
-                        // Subtle bottom-right crater rim highlight
-                        ctx.strokeStyle = t.highlight;
-                        ctx.lineWidth = Math.max(0.8, pr * 0.035);
-                        ctx.beginPath();
-                        ctx.arc(cx, cy, cr * 0.92, 0.25, Math.PI * 0.85);
-                        ctx.stroke();
-                    }
+                    const bodyGrad = ctx.createRadialGradient(
+                        this.x + pr * 0.32, this.y - pr * 0.32, pr * 0.12,
+                        this.x, this.y, pr * 1.15
+                    );
+                    bodyGrad.addColorStop(0, t.light);
+                    bodyGrad.addColorStop(0.55, t.base);
+                    bodyGrad.addColorStop(1, t.dark);
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, pr, 0, Math.PI * 2);
+                    ctx.fill();
                 }
 
-                // Deeper crescent shadow on bottom-right for rich 3D depth against dark space
-                ctx.strokeStyle = 'rgba(5, 9, 18, 0.34)';
-                ctx.lineWidth = pr * 0.3;
-                ctx.beginPath();
-                ctx.arc(this.x - pr * 0.06, this.y - pr * 0.06, pr * 0.98, 0.15, Math.PI * 0.85);
-                ctx.stroke();
-
-                // Soft top-left rim highlight
-                ctx.strokeStyle = t.highlight;
-                ctx.lineWidth = Math.max(1.2, pr * 0.08);
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, pr * 0.93, Math.PI * 1.08, Math.PI * 1.62);
-                ctx.stroke();
-
-                ctx.restore();
-
-                // Front half of planetary ring (in front of the sphere)
+                // Front half of delicate planetary ring (in front of the sphere)
                 if (isRinged) {
                     this._drawRingHalf(ctx, pr, false);
                 }
