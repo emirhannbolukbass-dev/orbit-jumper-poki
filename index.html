@@ -1082,27 +1082,31 @@
            STITCH-INSPIRED POKI START SCREEN
            ========================================= */
         #startScreen {
-            background-color: #05080f;
-            background-image:
-                radial-gradient(circle at 50% 48%, rgba(8, 14, 24, 0.22) 0%, rgba(6, 10, 18, 0.60) 100%),
-                url('start-bg.jpg');
-            background-position: center center;
-            background-size: cover;
-            background-repeat: no-repeat;
+            background: radial-gradient(circle at 50% 48%, rgba(8, 14, 24, 0.18) 0%, rgba(5, 10, 18, 0.58) 100%);
             justify-content: center;
             align-items: center;
             padding: 20px;
+            isolation: isolate;
+        }
+
+        #startScreen::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: url('start-bg.jpg') center center / cover no-repeat;
         }
 
         @media (max-width: 640px) and (orientation: portrait) {
             #startScreen {
-                background-color: #05080f;
-                background-image:
-                    linear-gradient(180deg, #05080f 0%, rgba(5, 8, 15, 0.2) 24%, rgba(5, 8, 15, 0.2) 76%, #05080f 100%),
-                    radial-gradient(circle at 50% 46%, rgba(8, 14, 24, 0.12) 0%, rgba(5, 8, 15, 0.55) 100%),
-                    url('start-bg.jpg');
+                background: radial-gradient(circle at 50% 46%, rgba(8, 14, 24, 0.1) 0%, rgba(6, 11, 20, 0.52) 100%);
+            }
+            #startScreen::before {
                 background-position: center 44%;
-                background-size: 100% 100%, 100% 100%, 165% auto;
+                background-size: 168% auto;
+                -webkit-mask-image: linear-gradient(180deg, transparent 8%, rgba(0, 0, 0, 0.85) 26%, #000 45%, #000 58%, rgba(0, 0, 0, 0.85) 74%, transparent 92%);
+                mask-image: linear-gradient(180deg, transparent 8%, rgba(0, 0, 0, 0.85) 26%, #000 45%, #000 58%, rgba(0, 0, 0, 0.85) 74%, transparent 92%);
             }
         }
 
