@@ -1370,38 +1370,44 @@
             display: none;
         }
 
-        .start-mission-pill {
+        .hud-mission-pill {
+            position: absolute;
+            top: 72px;
+            left: 22px;
             display: inline-flex;
             align-items: center;
-            gap: 10px;
-            margin-top: 22px;
-            background: rgba(15, 25, 38, 0.9);
+            gap: 8px;
+            background: rgba(15, 25, 38, 0.82);
             border: 1.5px solid #2A3F5A;
             border-radius: 999px;
-            padding: 6px 10px 6px 8px;
-            font-size: 0.78rem;
+            padding: 5px 10px 5px 7px;
+            font-size: 0.72rem;
             font-weight: 700;
-            color: #E2ECF5;
-            box-shadow: 0 4px 0 rgba(8, 14, 22, 0.55);
+            color: #D7E3F0;
+            box-shadow: 0 3px 0 rgba(8, 14, 22, 0.45);
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            z-index: 95;
         }
 
-        .start-mission-pill .m-tag {
+        .hud-mission-pill .m-tag {
             background: rgba(124, 218, 184, 0.16);
             color: #7CDAB8;
             font-weight: 900;
-            font-size: 0.66rem;
-            letter-spacing: 1.2px;
-            padding: 4px 10px;
+            font-size: 0.62rem;
+            letter-spacing: 1px;
+            padding: 3px 8px;
             border-radius: 999px;
         }
 
-        .start-mission-pill .m-reward {
+        .hud-mission-pill .m-reward {
             background: rgba(245, 196, 81, 0.16);
             color: #F5C451;
             font-weight: 900;
-            font-size: 0.72rem;
-            padding: 4px 10px;
+            font-size: 0.68rem;
+            padding: 3px 8px;
             border-radius: 999px;
+            white-space: nowrap;
         }
 
         /* Sleek pill-style HUD: centered top on Start screen, top-right during gameplay */
@@ -1557,16 +1563,16 @@
                 width: 28px;
                 height: 28px;
             }
-            .start-mission-pill {
-                margin-top: 18px;
-                max-width: 92vw;
-                flex-wrap: wrap;
-                justify-content: center;
-                text-align: center;
-                font-size: 0.72rem;
+            .hud-mission-pill {
+                top: calc(58px + env(safe-area-inset-top, 0px));
+                left: 14px;
+                max-width: calc(100vw - 28px);
+                font-size: 0.66rem;
                 gap: 6px;
-                padding: 6px 12px;
-                border-radius: 16px;
+                padding: 4px 8px 4px 6px;
+            }
+            .hud-mission-pill .m-tag {
+                display: none;
             }
             .modal-card {
                 width: min(350px, 92vw);
@@ -1633,10 +1639,10 @@
                 width: 13px;
                 height: 13px;
             }
-            .start-mission-pill {
-                margin-top: 10px;
-                padding: 4px 10px;
-                font-size: 0.68rem;
+            .hud-mission-pill {
+                top: 60px;
+                left: 14px;
+                font-size: 0.64rem;
             }
             .modal-card {
                 padding: 18px 22px;
@@ -1700,6 +1706,12 @@
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
             <span id="unlockToastText">NEW SHIP UNLOCKED!</span>
+        </div>
+
+        <div class="hud-mission-pill hidden" id="hudMissionPill">
+            <span class="m-tag">MISSION</span>
+            <span id="hudMissionText">Collect 5 Stars in 1 run</span>
+            <span class="m-reward" id="hudMissionProg">0/5 • +15 ★</span>
         </div>
 
         <div class="shield-indicator hidden" id="shieldIndicator">
@@ -1799,12 +1811,6 @@
                         </svg>
                         <span>PLAY</span>
                     </button>
-                </div>
-
-                <div class="start-mission-pill" id="startMissionPill">
-                    <span class="m-tag">MISSION</span>
-                    <span id="startMissionText">Collect 5 Stars in 1 run</span>
-                    <span class="m-reward" id="startMissionReward">+15 ★</span>
                 </div>
             </div>
         </div>
@@ -1981,8 +1987,9 @@
         const adStarsBtn = document.getElementById('adStarsBtn');
         const unlockToast = document.getElementById('unlockToast');
         const unlockToastText = document.getElementById('unlockToastText');
-        const startMissionText = document.getElementById('startMissionText');
-        const startMissionReward = document.getElementById('startMissionReward');
+        const hudMissionPill = document.getElementById('hudMissionPill');
+        const hudMissionText = document.getElementById('hudMissionText');
+        const hudMissionProg = document.getElementById('hudMissionProg');
         const goMissionText = document.getElementById('goMissionText');
         const goMissionProg = document.getElementById('goMissionProg');
 
@@ -4766,8 +4773,10 @@
             isNewBest = false;
             scoreDisplay.innerText = 0;
             scoreWrap.classList.remove('hidden');
+            hudMissionPill.classList.remove('hidden');
             document.body.classList.add('playing-mode');
             startScreen.classList.add('hidden');
+            updateMissionUI();
             gameOverScreen.classList.add('hidden');
             pauseScreen.classList.add('hidden');
             comboCol.classList.add('hidden');
@@ -4965,6 +4974,7 @@
 
             gameOverScreen.classList.remove('hidden');
             pauseBtnHUD.classList.add('hidden');
+            hudMissionPill.classList.add('hidden');
             document.body.classList.remove('playing-mode');
             finalScoreEl.innerText = score;
             finalComboEl.innerText = ''; // Clear out any old combo text
@@ -5013,6 +5023,7 @@
             state = 'PLAYING';
             gameOverScreen.classList.add('hidden');
             pauseBtnHUD.classList.remove('hidden');
+            hudMissionPill.classList.remove('hidden');
             document.body.classList.add('playing-mode');
 
             hasShield = true;
@@ -5122,8 +5133,8 @@
         function updateMissionUI() {
             const m = getCurrentMission();
             const cur = Math.min(m.target, getMissionProgress(m));
-            if (startMissionText) startMissionText.innerText = m.text;
-            if (startMissionReward) startMissionReward.innerText = `+${m.reward} ★`;
+            if (hudMissionText) hudMissionText.innerText = m.text;
+            if (hudMissionProg) hudMissionProg.innerText = `${cur}/${m.target} • +${m.reward} ★`;
             if (goMissionText) goMissionText.innerText = m.text;
             if (goMissionProg) goMissionProg.innerText = `${cur}/${m.target} • +${m.reward} ★`;
         }
@@ -5131,6 +5142,7 @@
         function checkMissionComplete() {
             if (state !== 'PLAYING') return;
             const m = getCurrentMission();
+            updateMissionUI();
             if (getMissionProgress(m) >= m.target) {
                 totalStars += m.reward;
                 missionIndex++;
@@ -5382,6 +5394,7 @@
             gameOverScreen.classList.add('hidden');
             pauseScreen.classList.add('hidden');
             pauseBtnHUD.classList.add('hidden');
+            hudMissionPill.classList.add('hidden');
             scoreWrap.classList.add('hidden');
             document.body.classList.remove('playing-mode');
             comboCol.classList.add('hidden');
