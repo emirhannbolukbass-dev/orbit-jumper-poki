@@ -1404,16 +1404,21 @@
             border-radius: 999px;
         }
 
-        /* Sleek pill-style top-right HUD */
+        /* Sleek pill-style HUD: centered top on Start screen, top-right during gameplay */
         .hud-stats-top {
             gap: 0;
             height: 40px;
-            right: 76px;
+            top: 24px;
+            left: 50%;
+            right: auto;
+            transform: translateX(-50%);
             background: rgba(15, 25, 38, 0.86);
             border: 1.5px solid #2A3F5A;
             border-radius: 999px;
             box-shadow: 0 4px 0 rgba(8, 14, 22, 0.45);
             overflow: hidden;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
         }
 
         .hud-stats-top .star-hud-wrap,
@@ -1454,7 +1459,9 @@
         }
 
         body.playing-mode .hud-stats-top {
+            left: auto;
             right: 122px;
+            transform: none;
         }
 
         @media (max-width: 560px) {
@@ -1488,10 +1495,14 @@
             .hud-stats-top {
                 top: calc(14px + env(safe-area-inset-top, 0px));
                 height: 38px;
-                right: 60px;
+                left: 50%;
+                right: auto;
+                transform: translateX(-50%);
             }
             body.playing-mode .hud-stats-top {
+                left: auto;
                 right: 104px;
+                transform: none;
             }
             .hud-stats-top .star-hud-wrap,
             .hud-stats-top .best-score-wrap {
