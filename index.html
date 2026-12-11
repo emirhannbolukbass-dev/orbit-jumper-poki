@@ -165,33 +165,35 @@
             color: #F07B67;
         }
 
-        /* Score + Combo unified HUD card (left top) */
+        /* Center top arcade score HUD during gameplay (no heavy box) */
         .score-wrap {
             position: absolute;
-            top: 20px;
-            left: 22px;
-            display: inline-flex;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
             align-items: center;
-            gap: 14px;
-            background: rgba(15, 25, 38, 0.86);
-            border: 1.5px solid #2A3F5A;
-            border-radius: 16px;
-            padding: 7px 16px 8px;
-            box-shadow: 0 4px 0 rgba(8, 14, 22, 0.48);
+            gap: 6px;
+            background: transparent;
+            border: none;
+            padding: 0;
+            box-shadow: none;
             transition: opacity 0.25s ease;
             z-index: 100;
+            pointer-events: none;
         }
 
         .hud-col {
             display: flex;
             flex-direction: column;
-            align-items: flex-start;
+            align-items: center;
         }
 
         .hud-col.combo-col {
             align-items: center;
-            padding-left: 12px;
-            border-left: 1.5px solid #2A3F5A;
+            padding-left: 0;
+            border-left: none;
         }
 
         .hud-col.combo-col.hidden {
@@ -199,20 +201,16 @@
         }
 
         .score-hud-label {
-            font-size: 0.64rem;
-            font-weight: 800;
-            color: #8EA6BF;
-            letter-spacing: 1.6px;
-            text-transform: uppercase;
-            margin-bottom: 2px;
+            display: none;
         }
 
         .score-display {
-            font-size: 1.75rem;
+            font-size: 3.1rem;
             line-height: 1;
-            color: #F4F7FA;
+            color: #FFFFFF;
             font-weight: 900;
-            text-shadow: 0 2px 0 rgba(10, 18, 28, 0.5);
+            letter-spacing: 1px;
+            text-shadow: 0 4px 0 rgba(8, 14, 24, 0.72), 0 8px 20px rgba(0, 0, 0, 0.45);
             transition: transform 0.12s ease;
         }
 
@@ -579,7 +577,7 @@
 
         .biome-toast {
             position: absolute;
-            top: 26px;
+            top: 92px;
             left: 50%;
             transform: translateX(-50%) translateY(-10px);
             background: rgba(24, 38, 54, 0.9);
@@ -879,7 +877,7 @@
 
         .unlock-toast {
             position: absolute;
-            top: 26px;
+            top: 92px;
             left: 50%;
             transform: translateX(-50%) translateY(-16px);
             display: inline-flex;
@@ -1461,28 +1459,25 @@
         }
 
         body.playing-mode .hud-stats-top {
-            left: auto;
-            right: 122px;
+            left: 22px;
+            right: auto;
             transform: none;
         }
 
         @media (max-width: 560px) {
             .score-wrap {
                 top: calc(14px + env(safe-area-inset-top, 0px));
-                left: 14px;
-                padding: 5px 12px 6px;
-                gap: 10px;
-                border-radius: 14px;
+                left: 50%;
+                transform: translateX(-50%);
+                padding: 0;
+                gap: 4px;
             }
             .score-display {
-                font-size: 1.4rem;
-            }
-            .hud-col.combo-col {
-                padding-left: 9px;
+                font-size: 2.5rem;
             }
             .combo-display {
                 font-size: 0.78rem;
-                padding: 4px 8px;
+                padding: 4px 10px;
             }
             .mute-btn-hud,
             .pause-btn-hud {
@@ -1502,8 +1497,8 @@
                 transform: translateX(-50%);
             }
             body.playing-mode .hud-stats-top {
-                left: auto;
-                right: 104px;
+                left: 14px;
+                right: auto;
                 transform: none;
             }
             .hud-stats-top .star-hud-wrap,
