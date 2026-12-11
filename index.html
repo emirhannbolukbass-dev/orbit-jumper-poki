@@ -165,38 +165,59 @@
             color: #F07B67;
         }
 
-        /* Score HUD */
+        /* Score + Combo unified HUD card (left top) */
         .score-wrap {
             position: absolute;
             top: 20px;
-            left: 24px;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
+            left: 22px;
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            background: rgba(15, 25, 38, 0.86);
+            border: 1.5px solid #2A3F5A;
+            border-radius: 16px;
+            padding: 7px 16px 8px;
+            box-shadow: 0 4px 0 rgba(8, 14, 22, 0.48);
             transition: opacity 0.25s ease;
             z-index: 100;
         }
 
+        .hud-col {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .hud-col.combo-col {
+            align-items: center;
+            padding-left: 12px;
+            border-left: 1.5px solid #2A3F5A;
+        }
+
+        .hud-col.combo-col.hidden {
+            display: none !important;
+        }
+
         .score-hud-label {
-            font-size: 0.72rem;
+            font-size: 0.64rem;
             font-weight: 800;
             color: #8EA6BF;
-            letter-spacing: 2px;
+            letter-spacing: 1.6px;
             text-transform: uppercase;
             margin-bottom: 2px;
         }
 
         .score-display {
-            font-size: 2.75rem;
+            font-size: 1.75rem;
             line-height: 1;
             color: #F4F7FA;
             font-weight: 900;
-            text-shadow: 0 3px 0 rgba(10, 18, 28, 0.5);
+            text-shadow: 0 2px 0 rgba(10, 18, 28, 0.5);
             transition: transform 0.12s ease;
         }
 
         .score-display.pop {
-            transform: scale(1.25);
+            transform: scale(1.22);
         }
 
         .best-score-wrap {
@@ -226,23 +247,22 @@
             letter-spacing: 0.8px;
         }
 
-        /* Combo */
+        /* Combo pill inside unified score card */
         .combo-display {
-            position: absolute;
-            top: 84px;
-            left: 24px;
-            font-size: 1.25rem;
+            position: static;
+            font-size: 0.92rem;
+            line-height: 1;
             font-weight: 900;
-            color: #162436;
-            background: #7CDAB8;
-            padding: 3px 11px;
-            border-radius: 8px;
-            box-shadow: 0 3px 0 #3E967B;
+            color: #0D221D;
+            background: #6EE7B7;
+            padding: 5px 11px;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #2B8A6B;
             transition: transform 0.12s ease, opacity 0.25s ease;
         }
 
         .combo-display.pop {
-            transform: scale(1.25);
+            transform: scale(1.2);
         }
 
         /* Power-up bar */
@@ -1398,15 +1418,19 @@
             .score-wrap {
                 top: calc(14px + env(safe-area-inset-top, 0px));
                 left: 14px;
+                padding: 5px 12px 6px;
+                gap: 10px;
+                border-radius: 14px;
             }
             .score-display {
-                font-size: 2.15rem;
+                font-size: 1.4rem;
+            }
+            .hud-col.combo-col {
+                padding-left: 9px;
             }
             .combo-display {
-                top: calc(68px + env(safe-area-inset-top, 0px));
-                left: 14px;
-                font-size: 1rem;
-                padding: 2px 9px;
+                font-size: 0.78rem;
+                padding: 4px 8px;
             }
             .mute-btn-hud,
             .pause-btn-hud {
@@ -1587,8 +1611,14 @@
         </button>
 
         <div class="score-wrap hidden" id="scoreWrap">
-            <span class="score-hud-label">Score</span>
-            <div class="score-display" id="scoreDisplay">0</div>
+            <div class="hud-col">
+                <span class="score-hud-label">Score</span>
+                <div class="score-display" id="scoreDisplay">0</div>
+            </div>
+            <div class="hud-col combo-col hidden" id="comboCol">
+                <span class="score-hud-label">Combo</span>
+                <div class="combo-display" id="comboDisplay">x2</div>
+            </div>
         </div>
 
         <div class="hud-stats-top">
@@ -1620,8 +1650,6 @@
             </svg>
             <span id="unlockToastText">NEW SHIP UNLOCKED!</span>
         </div>
-
-        <div class="combo-display hidden" id="comboDisplay">x2</div>
 
         <div class="shield-indicator hidden" id="shieldIndicator">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
@@ -1867,6 +1895,7 @@
         const scoreWrap = document.getElementById('scoreWrap');
         const scoreDisplay = document.getElementById('scoreDisplay');
         const bestDisplay = document.getElementById('bestDisplay');
+        const comboCol = document.getElementById('comboCol');
         const comboDisplay = document.getElementById('comboDisplay');
         const shieldIndicator = document.getElementById('shieldIndicator');
         const powerUpBar = document.getElementById('powerUpBar');
@@ -2255,40 +2284,40 @@
         const POWERUP_TYPES = ['shield', 'slow', 'double', 'magnet'];
 
         // =========================================
-        // BIOMES (smooth atmospheric progression)
+        // BIOMES (deep cinematic cosmos + warm golden/nebula wisps)
         // =========================================
         const BIOMES = [
             {
                 name: 'DEEP SPACE',
-                top: [20, 32, 46],
-                mid: [29, 46, 66],
-                bot: [22, 36, 54],
-                neb1: [92, 152, 214, 0.08],
-                neb2: [235, 168, 110, 0.05]
+                top: [6, 10, 18],
+                mid: [11, 18, 30],
+                bot: [7, 11, 20],
+                neb1: [214, 152, 74, 0.12],
+                neb2: [68, 122, 198, 0.09]
             },
             {
                 name: 'SUNSET NEBULA',
-                top: [38, 25, 52],
-                mid: [58, 36, 68],
-                bot: [44, 28, 49],
-                neb1: [236, 122, 108, 0.10],
-                neb2: [164, 112, 224, 0.08]
+                top: [14, 10, 24],
+                mid: [24, 15, 34],
+                bot: [16, 11, 22],
+                neb1: [232, 118, 92, 0.13],
+                neb2: [142, 96, 212, 0.10]
             },
             {
                 name: 'EMERALD GALAXY',
-                top: [14, 38, 42],
-                mid: [22, 58, 62],
-                bot: [15, 40, 44],
-                neb1: [92, 214, 178, 0.09],
-                neb2: [110, 188, 235, 0.07]
+                top: [6, 17, 20],
+                mid: [10, 28, 32],
+                bot: [7, 18, 22],
+                neb1: [76, 204, 168, 0.11],
+                neb2: [86, 156, 224, 0.09]
             },
             {
                 name: 'SUPERNOVA',
-                top: [44, 20, 30],
-                mid: [68, 29, 38],
-                bot: [40, 18, 26],
-                neb1: [245, 164, 72, 0.11],
-                neb2: [232, 86, 106, 0.09]
+                top: [20, 9, 14],
+                mid: [34, 14, 20],
+                bot: [18, 8, 12],
+                neb1: [245, 164, 72, 0.14],
+                neb2: [224, 76, 98, 0.11]
             }
         ];
 
@@ -3469,20 +3498,29 @@
                 ctx.translate(this.x, cy);
                 ctx.scale(pulse, pulse);
 
-                // Soft warm glow behind the star
-                const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
-                halo.addColorStop(0, 'rgba(245, 196, 81, 0.42)');
+                // Soft warm glow behind the medallion
+                const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, 20);
+                halo.addColorStop(0, 'rgba(245, 196, 81, 0.36)');
                 halo.addColorStop(1, 'rgba(245, 196, 81, 0)');
                 ctx.fillStyle = halo;
                 ctx.beginPath();
-                ctx.arc(0, 0, 18, 0, Math.PI * 2);
+                ctx.arc(0, 0, 20, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Crisp 5-point golden star
+                // Dark cosmic medallion disc + golden rim
+                ctx.fillStyle = '#121E2D';
+                ctx.beginPath();
+                ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(245, 196, 81, 0.55)';
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+
+                // Crisp 5-point golden star centered inside medallion
                 ctx.fillStyle = '#F5C451';
                 ctx.beginPath();
                 for (let i = 0; i < 10; i++) {
-                    const rad = i % 2 === 0 ? 10 : 4.6;
+                    const rad = i % 2 === 0 ? 7.6 : 3.5;
                     const a = (i * Math.PI) / 5 - Math.PI / 2;
                     const px = Math.cos(a) * rad;
                     const py = Math.sin(a) * rad;
@@ -3492,10 +3530,10 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Inner highlight
-                ctx.fillStyle = '#FFF3C4';
+                // Subtle highlight glint
+                ctx.fillStyle = '#FFF5CC';
                 ctx.beginPath();
-                ctx.arc(-1.5, -1.5, 2.3, 0, Math.PI * 2);
+                ctx.arc(-1.2, -1.2, 1.7, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.restore();
@@ -4074,9 +4112,9 @@
                     }
                 }
 
-                // Soft crescent shadow on bottom-right for tactile depth
-                ctx.strokeStyle = 'rgba(10, 18, 30, 0.22)';
-                ctx.lineWidth = pr * 0.28;
+                // Deeper crescent shadow on bottom-right for rich 3D depth against dark space
+                ctx.strokeStyle = 'rgba(5, 9, 18, 0.34)';
+                ctx.lineWidth = pr * 0.3;
                 ctx.beginPath();
                 ctx.arc(this.x - pr * 0.06, this.y - pr * 0.06, pr * 0.98, 0.15, Math.PI * 0.85);
                 ctx.stroke();
@@ -4104,6 +4142,19 @@
 
                 // Real stylized planet filling the orbit (ship orbits close to the planet's edge or along its ring)
                 this._drawPlanetBody(ctx, pr, behindPlayer);
+
+                // Crisp, subtle dashed orbital guide ring around non-ringed planets (matches Stitch gameplay visual)
+                if (!this.hasRing()) {
+                    ctx.save();
+                    ctx.strokeStyle = this.visited ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.24)';
+                    ctx.lineWidth = 1.25;
+                    ctx.setLineDash([4, 5]);
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.restore();
+                }
 
                 // Subtle warning rim only for unstable planets when fading
                 if (this.type === 'unstable') {
@@ -4314,10 +4365,10 @@
                         floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 16, 'FAST HOP! +1 ★', '#7CDAB8', 14));
                     }
 
-                    // Combo HUD badge
+                    // Combo HUD badge (inside unified top-left score card)
                     if (combo >= 2) {
                         comboDisplay.innerText = isFever ? `FEVER x${combo}` : `x${combo}`;
-                        comboDisplay.classList.remove('hidden');
+                        comboCol.classList.remove('hidden');
                         comboDisplay.classList.toggle('fever', isFever);
                         comboDisplay.classList.add('pop');
                         setTimeout(() => comboDisplay.classList.remove('pop'), 120);
@@ -4348,7 +4399,7 @@
                     // Visited orbit — combo & fever reset
                     combo = 0;
                     isFever = false;
-                    comboDisplay.classList.add('hidden');
+                    comboCol.classList.add('hidden');
                     comboDisplay.classList.remove('fever');
                 }
             }
@@ -4469,7 +4520,7 @@
             startScreen.classList.add('hidden');
             gameOverScreen.classList.add('hidden');
             pauseScreen.classList.add('hidden');
-            comboDisplay.classList.add('hidden');
+            comboCol.classList.add('hidden');
             comboDisplay.classList.remove('fever');
             newBestBadge.classList.add('hidden');
             shieldIndicator.classList.add('hidden');
@@ -5078,7 +5129,7 @@
             pauseBtnHUD.classList.add('hidden');
             scoreWrap.classList.add('hidden');
             document.body.classList.remove('playing-mode');
-            comboDisplay.classList.add('hidden');
+            comboCol.classList.add('hidden');
             comboDisplay.classList.remove('fever');
             shieldIndicator.classList.add('hidden');
             powerUpBar.classList.add('hidden');
@@ -5552,17 +5603,26 @@
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, width, height);
 
-            // Subtle biome nebula glows
-            const neb1 = ctx.createRadialGradient(width * 0.22, height * 0.28, 10, width * 0.22, height * 0.28, Math.max(width, height) * 0.45);
+            // Layered atmospheric cosmic nebula wisps (warm amber top-left & bottom-right + cool deep blue)
+            const nebShift = (cameraY * 0.04) % (height * 1.4);
+            const neb1 = ctx.createRadialGradient(width * 0.14, (height * 0.22 + nebShift + height * 1.4) % (height * 1.4) - height * 0.2, 10, width * 0.14, (height * 0.22 + nebShift + height * 1.4) % (height * 1.4) - height * 0.2, Math.max(width, height) * 0.48);
             neb1.addColorStop(0, rgbaStr(curBiomeColors.neb1));
+            neb1.addColorStop(0.5, rgbaStr(curBiomeColors.neb1, curBiomeColors.neb1[3] * 0.35));
             neb1.addColorStop(1, rgbaStr(curBiomeColors.neb1, 0));
             ctx.fillStyle = neb1;
             ctx.fillRect(0, 0, width, height);
 
-            const neb2 = ctx.createRadialGradient(width * 0.8, height * 0.72, 10, width * 0.8, height * 0.72, Math.max(width, height) * 0.42);
-            neb2.addColorStop(0, rgbaStr(curBiomeColors.neb2));
+            const neb2 = ctx.createRadialGradient(width * 0.86, (height * 0.76 + nebShift * 0.8 + height * 1.4) % (height * 1.4) - height * 0.2, 10, width * 0.86, (height * 0.76 + nebShift * 0.8 + height * 1.4) % (height * 1.4) - height * 0.2, Math.max(width, height) * 0.5);
+            neb2.addColorStop(0, rgbaStr(curBiomeColors.neb1, curBiomeColors.neb1[3] * 0.85));
+            neb2.addColorStop(0.55, rgbaStr(curBiomeColors.neb2, curBiomeColors.neb2[3] * 0.45));
             neb2.addColorStop(1, rgbaStr(curBiomeColors.neb2, 0));
             ctx.fillStyle = neb2;
+            ctx.fillRect(0, 0, width, height);
+
+            const neb3 = ctx.createRadialGradient(width * 0.78, height * 0.22, 10, width * 0.78, height * 0.22, Math.max(width, height) * 0.38);
+            neb3.addColorStop(0, rgbaStr(curBiomeColors.neb2));
+            neb3.addColorStop(1, rgbaStr(curBiomeColors.neb2, 0));
+            ctx.fillStyle = neb3;
             ctx.fillRect(0, 0, width, height);
 
             // Parallax stars (drawn in screen space)
