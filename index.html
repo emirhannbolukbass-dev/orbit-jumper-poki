@@ -1237,50 +1237,79 @@
         }
 
         #startScreen .boost-bar {
-            margin-top: 24px;
-            gap: 10px;
+            margin-top: 26px;
+            gap: 8px;
         }
 
         #startScreen .boost-bar-title {
-            font-size: 0.68rem;
+            font-size: 0.66rem;
             font-weight: 800;
-            color: #9FB3C8;
-            letter-spacing: 1.8px;
-            background: rgba(15, 25, 38, 0.72);
-            padding: 4px 12px;
-            border-radius: 999px;
+            color: rgba(215, 227, 240, 0.78);
+            letter-spacing: 2px;
+            background: transparent;
+            padding: 0;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
         }
 
         #startScreen .boost-options {
-            gap: 12px;
+            display: inline-flex;
+            align-items: stretch;
+            gap: 0;
             flex-wrap: nowrap;
+            background: rgba(12, 21, 34, 0.84);
+            border: 1.5px solid rgba(56, 84, 118, 0.75);
+            border-radius: 18px;
+            padding: 5px;
+            box-shadow: 0 6px 0 rgba(7, 12, 20, 0.6), 0 14px 28px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
         }
 
         #startScreen .boost-chip {
             position: relative;
             flex-direction: column;
             justify-content: center;
-            width: 96px;
-            height: 86px;
-            padding: 12px 6px 10px;
-            gap: 7px;
-            border-radius: 16px;
-            background: rgba(15, 25, 38, 0.88);
-            border: 1.5px solid #2A3F5A;
-            font-size: 0.7rem;
-            letter-spacing: 0.8px;
+            width: 88px;
+            height: 68px;
+            padding: 8px 6px 7px;
+            gap: 5px;
+            border-radius: 13px;
+            background: transparent;
+            border: 1.5px solid transparent;
+            font-size: 0.66rem;
+            font-weight: 800;
+            color: #C8D8E8;
+            letter-spacing: 0.9px;
             text-transform: uppercase;
-            box-shadow: 0 5px 0 rgba(8, 14, 22, 0.65);
+            box-shadow: none;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+        }
+
+        #startScreen .boost-chip + .boost-chip::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 16%;
+            bottom: 16%;
+            width: 1px;
+            background: rgba(56, 84, 118, 0.45);
         }
 
         #startScreen .boost-chip:hover {
-            background: rgba(24, 39, 58, 0.94);
-            border-color: #4B6B8E;
+            background: rgba(34, 54, 78, 0.65);
+            border-color: rgba(96, 132, 174, 0.5);
+            color: #FFFFFF;
+            transform: none;
+        }
+
+        #startScreen .boost-chip:active {
+            transform: scale(0.96);
+            box-shadow: none;
         }
 
         .boost-icon-circle {
-            width: 34px;
-            height: 34px;
+            width: 30px;
+            height: 30px;
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -1290,41 +1319,54 @@
 
         .boost-icon-circle.shield {
             background: rgba(110, 194, 255, 0.14);
-            border-color: rgba(110, 194, 255, 0.3);
+            border-color: rgba(110, 194, 255, 0.32);
         }
 
         .boost-icon-circle.magnet {
             background: rgba(192, 132, 252, 0.14);
-            border-color: rgba(192, 132, 252, 0.3);
+            border-color: rgba(192, 132, 252, 0.32);
         }
 
         .boost-icon-circle.double {
             background: rgba(240, 113, 90, 0.14);
-            border-color: rgba(240, 113, 90, 0.3);
+            border-color: rgba(240, 113, 90, 0.32);
         }
 
+        /* Clean, unobtrusive status dot/check only when READY (or subtle cost when offline) */
         #startScreen .boost-cost {
-            position: absolute;
-            top: -9px;
-            right: -6px;
-            font-size: 0.62rem;
-            padding: 3px 8px;
-            background: #F5C451;
-            color: #162436;
-            border: none;
-            box-shadow: 0 2px 0 #A66B14;
+            display: none;
         }
 
         #startScreen .boost-chip.active {
             border-color: #F5C451;
-            background: rgba(28, 46, 68, 0.95);
-            box-shadow: 0 5px 0 #8F6118;
+            background: rgba(245, 196, 81, 0.14);
+            color: #FFE48F;
+            box-shadow: none;
+        }
+
+        #startScreen .boost-chip.active + .boost-chip::before,
+        #startScreen .boost-chip.active::before {
+            opacity: 0;
         }
 
         #startScreen .boost-chip.active .boost-cost {
+            display: inline-flex;
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 17px;
+            height: 17px;
+            padding: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
             background: #7CDAB8;
-            color: #102420;
-            box-shadow: 0 2px 0 #3E967B;
+            color: #0E221D;
+            box-shadow: none;
+        }
+
+        #startScreen .boost-chip.active .boost-cost span {
+            display: none;
         }
 
         .start-mission-pill {
@@ -1489,22 +1531,22 @@
             }
             #startScreen .boost-bar {
                 margin-top: 20px;
-                width: 100%;
+                width: auto;
             }
             #startScreen .boost-options {
-                gap: 8px;
-                width: 100%;
+                gap: 0;
+                width: auto;
                 justify-content: center;
             }
             #startScreen .boost-chip {
-                width: min(94px, 28.5vw);
-                height: 80px;
-                padding: 10px 4px 8px;
-                font-size: 0.65rem;
+                width: min(88px, 27vw);
+                height: 66px;
+                padding: 7px 4px 6px;
+                font-size: 0.62rem;
             }
             .boost-icon-circle {
-                width: 30px;
-                height: 30px;
+                width: 28px;
+                height: 28px;
             }
             .start-mission-pill {
                 margin-top: 18px;
@@ -5184,7 +5226,7 @@
 
         function updateBoostChips() {
             if (boostBarTitle) {
-                boostBarTitle.innerText = pokiInitialized ? 'WATCH AD • START BOOST' : 'START BOOST (1 RUN)';
+                boostBarTitle.innerText = pokiInitialized ? 'WATCH AD • START BOOST' : `START BOOST • ${BOOST_STAR_COST} ★`;
             }
             boostChips.forEach(chip => {
                 const type = chip.getAttribute('data-boost');
