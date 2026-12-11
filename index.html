@@ -1370,43 +1370,131 @@
             display: none;
         }
 
-        .hud-mission-pill {
+        /* Mission button (M) + compact popover card */
+        .mission-btn-hud {
+            position: absolute;
+            top: 22px;
+            right: 72px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(15, 25, 38, 0.86);
+            border: 1.5px solid #2A3F5A;
+            color: #7CDAB8;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 900;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            box-shadow: 0 4px 0 rgba(8, 14, 22, 0.45);
+            transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+            z-index: 100;
+        }
+
+        .mission-btn-hud:hover {
+            background: #22364F;
+            border-color: #7CDAB8;
+            color: #A7F3D0;
+        }
+
+        .mission-btn-hud:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(8, 14, 22, 0.45);
+        }
+
+        .mission-btn-hud.open {
+            border-color: #F5C451;
+            color: #F5C451;
+            background: rgba(28, 45, 68, 0.95);
+        }
+
+        body.playing-mode .mission-btn-hud {
+            right: 120px;
+        }
+
+        .mission-popover {
             position: absolute;
             top: 72px;
-            left: 22px;
-            display: inline-flex;
+            right: 22px;
+            width: min(270px, calc(100vw - 32px));
+            background: rgba(14, 24, 38, 0.95);
+            border: 1.5px solid #355070;
+            border-radius: 16px;
+            padding: 13px 15px;
+            box-shadow: 0 8px 0 rgba(7, 12, 20, 0.55), 0 18px 34px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            pointer-events: auto;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 140;
+        }
+
+        .mission-popover.hidden {
+            opacity: 0;
+            transform: translateY(-6px);
+            pointer-events: none !important;
+        }
+
+        .mission-pop-top {
+            display: flex;
             align-items: center;
-            gap: 8px;
-            background: rgba(15, 25, 38, 0.82);
-            border: 1.5px solid #2A3F5A;
-            border-radius: 999px;
-            padding: 5px 10px 5px 7px;
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: #D7E3F0;
-            box-shadow: 0 3px 0 rgba(8, 14, 22, 0.45);
-            pointer-events: none;
-            transition: opacity 0.25s ease;
-            z-index: 95;
+            justify-content: space-between;
+            margin-bottom: 7px;
         }
 
-        .hud-mission-pill .m-tag {
-            background: rgba(124, 218, 184, 0.16);
+        .mission-pop-tag {
+            font-size: 0.66rem;
+            font-weight: 900;
+            letter-spacing: 1.5px;
             color: #7CDAB8;
+            text-transform: uppercase;
+        }
+
+        .mission-pop-reward {
+            font-size: 0.72rem;
             font-weight: 900;
-            font-size: 0.62rem;
-            letter-spacing: 1px;
-            padding: 3px 8px;
+            color: #F5C451;
+            background: rgba(245, 196, 81, 0.16);
+            padding: 2px 9px;
             border-radius: 999px;
         }
 
-        .hud-mission-pill .m-reward {
-            background: rgba(245, 196, 81, 0.16);
-            color: #F5C451;
-            font-weight: 900;
-            font-size: 0.68rem;
-            padding: 3px 8px;
+        .mission-pop-text {
+            font-size: 0.86rem;
+            font-weight: 800;
+            color: #F4F7FA;
+            margin-bottom: 9px;
+            line-height: 1.3;
+        }
+
+        .mission-pop-bar-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .mission-pop-track {
+            flex: 1;
+            height: 7px;
+            background: #0B1522;
             border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .mission-pop-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #34D399, #7CDAB8);
+            border-radius: 999px;
+            transition: width 0.25s ease;
+        }
+
+        .mission-pop-count {
+            font-size: 0.74rem;
+            font-weight: 900;
+            color: #9FB3C8;
             white-space: nowrap;
         }
 
@@ -1464,10 +1552,40 @@
             right: 72px;
         }
 
+        /* Block Blast-style clean HUD during gameplay: borderless top-left Best + Stars, big centered Score, compact top-right icons */
         body.playing-mode .hud-stats-top {
             left: 22px;
             right: auto;
+            top: 20px;
             transform: none;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            gap: 14px;
+            overflow: visible;
+        }
+
+        body.playing-mode .hud-stats-top .star-hud-wrap,
+        body.playing-mode .hud-stats-top .best-score-wrap {
+            padding: 0;
+            border: none;
+            font-size: 1.05rem;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+        }
+
+        body.playing-mode .hud-stats-top .best-score {
+            color: #F5C451;
+            font-weight: 900;
+        }
+
+        body.playing-mode .hud-stats-top .star-hud-wrap {
+            order: 2;
+        }
+
+        body.playing-mode .hud-stats-top .best-score-wrap {
+            order: 1;
         }
 
         @media (max-width: 560px) {
@@ -1486,14 +1604,29 @@
                 padding: 4px 10px;
             }
             .mute-btn-hud,
-            .pause-btn-hud {
+            .pause-btn-hud,
+            .mission-btn-hud {
                 top: calc(14px + env(safe-area-inset-top, 0px));
                 width: 38px;
                 height: 38px;
+            }
+            .mute-btn-hud,
+            .pause-btn-hud {
                 right: 14px;
+            }
+            .mission-btn-hud {
+                right: 58px;
+                font-size: 0.88rem;
             }
             body.playing-mode .mute-btn-hud {
                 right: 58px;
+            }
+            body.playing-mode .mission-btn-hud {
+                right: 102px;
+            }
+            .mission-popover {
+                top: calc(60px + env(safe-area-inset-top, 0px));
+                right: 14px;
             }
             .hud-stats-top {
                 top: calc(14px + env(safe-area-inset-top, 0px));
@@ -1505,7 +1638,13 @@
             body.playing-mode .hud-stats-top {
                 left: 14px;
                 right: auto;
+                top: calc(14px + env(safe-area-inset-top, 0px));
                 transform: none;
+                gap: 10px;
+            }
+            body.playing-mode .hud-stats-top .star-hud-wrap,
+            body.playing-mode .hud-stats-top .best-score-wrap {
+                font-size: 0.92rem;
             }
             .hud-stats-top .star-hud-wrap,
             .hud-stats-top .best-score-wrap {
@@ -1562,17 +1701,6 @@
             .boost-icon-circle {
                 width: 28px;
                 height: 28px;
-            }
-            .hud-mission-pill {
-                top: calc(58px + env(safe-area-inset-top, 0px));
-                left: 14px;
-                max-width: calc(100vw - 28px);
-                font-size: 0.66rem;
-                gap: 6px;
-                padding: 4px 8px 4px 6px;
-            }
-            .hud-mission-pill .m-tag {
-                display: none;
             }
             .modal-card {
                 width: min(350px, 92vw);
@@ -1639,11 +1767,6 @@
                 width: 13px;
                 height: 13px;
             }
-            .hud-mission-pill {
-                top: 60px;
-                left: 14px;
-                font-size: 0.64rem;
-            }
             .modal-card {
                 padding: 18px 22px;
                 max-height: 92dvh;
@@ -1666,6 +1789,21 @@
         <button id="muteBtnHUD" class="mute-btn-hud" aria-label="Mute">
             <div class="mute-icon" id="muteIconHUD"></div>
         </button>
+        <button id="missionBtnHUD" class="mission-btn-hud" aria-label="Mission" type="button">M</button>
+
+        <div class="mission-popover hidden" id="missionPopover">
+            <div class="mission-pop-top">
+                <span class="mission-pop-tag">Active Mission</span>
+                <span class="mission-pop-reward" id="missionPopReward">+15 ★</span>
+            </div>
+            <div class="mission-pop-text" id="hudMissionText">Collect 5 Stars in 1 run</div>
+            <div class="mission-pop-bar-row">
+                <div class="mission-pop-track">
+                    <div class="mission-pop-fill" id="missionPopFill" style="width: 0%;"></div>
+                </div>
+                <span class="mission-pop-count" id="hudMissionProg">0 / 5</span>
+            </div>
+        </div>
 
         <div class="score-wrap hidden" id="scoreWrap">
             <div class="hud-col">
@@ -1706,12 +1844,6 @@
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
             <span id="unlockToastText">NEW SHIP UNLOCKED!</span>
-        </div>
-
-        <div class="hud-mission-pill hidden" id="hudMissionPill">
-            <span class="m-tag">MISSION</span>
-            <span id="hudMissionText">Collect 5 Stars in 1 run</span>
-            <span class="m-reward" id="hudMissionProg">0/5 • +15 ★</span>
         </div>
 
         <div class="shield-indicator hidden" id="shieldIndicator">
@@ -1987,7 +2119,10 @@
         const adStarsBtn = document.getElementById('adStarsBtn');
         const unlockToast = document.getElementById('unlockToast');
         const unlockToastText = document.getElementById('unlockToastText');
-        const hudMissionPill = document.getElementById('hudMissionPill');
+        const missionBtnHUD = document.getElementById('missionBtnHUD');
+        const missionPopover = document.getElementById('missionPopover');
+        const missionPopReward = document.getElementById('missionPopReward');
+        const missionPopFill = document.getElementById('missionPopFill');
         const hudMissionText = document.getElementById('hudMissionText');
         const hudMissionProg = document.getElementById('hudMissionProg');
         const goMissionText = document.getElementById('goMissionText');
@@ -2010,7 +2145,7 @@
         }
 
         let bestScore = parseInt(localStorage.getItem('orbitJumperBest')) || 0;
-        bestDisplay.innerText = `BEST ${bestScore}`;
+        bestDisplay.innerText = `${bestScore}`;
         let totalStars = parseInt(localStorage.getItem('orbitJumperStars')) || 0;
         starDisplay.innerText = totalStars;
         let unlockedSkins = ['classic'];
@@ -4635,7 +4770,7 @@
                     if (score > bestScore) {
                         bestScore = score;
                         localStorage.setItem('orbitJumperBest', bestScore);
-                        bestDisplay.innerText = `BEST ${bestScore}`;
+                        bestDisplay.innerText = `${bestScore}`;
                         if (!bestBrokenThisRun && score >= 5) {
                             bestBrokenThisRun = true;
                             triggerHappyTime(0.6);
@@ -4773,7 +4908,8 @@
             isNewBest = false;
             scoreDisplay.innerText = 0;
             scoreWrap.classList.remove('hidden');
-            hudMissionPill.classList.remove('hidden');
+            missionPopover.classList.add('hidden');
+            missionBtnHUD.classList.remove('open');
             document.body.classList.add('playing-mode');
             startScreen.classList.add('hidden');
             updateMissionUI();
@@ -4974,7 +5110,8 @@
 
             gameOverScreen.classList.remove('hidden');
             pauseBtnHUD.classList.add('hidden');
-            hudMissionPill.classList.add('hidden');
+            missionPopover.classList.add('hidden');
+            missionBtnHUD.classList.remove('open');
             document.body.classList.remove('playing-mode');
             finalScoreEl.innerText = score;
             finalComboEl.innerText = ''; // Clear out any old combo text
@@ -5023,7 +5160,8 @@
             state = 'PLAYING';
             gameOverScreen.classList.add('hidden');
             pauseBtnHUD.classList.remove('hidden');
-            hudMissionPill.classList.remove('hidden');
+            missionPopover.classList.add('hidden');
+            missionBtnHUD.classList.remove('open');
             document.body.classList.add('playing-mode');
 
             hasShield = true;
@@ -5050,6 +5188,10 @@
 
         function handleInput() {
             if (isShopOpen) return;
+            if (!missionPopover.classList.contains('hidden')) {
+                missionPopover.classList.add('hidden');
+                missionBtnHUD.classList.remove('open');
+            }
             audio.init();
 
             if (state === 'PLAYING' && !isPaused) {
@@ -5133,11 +5275,28 @@
         function updateMissionUI() {
             const m = getCurrentMission();
             const cur = Math.min(m.target, getMissionProgress(m));
+            const pct = Math.min(100, Math.round((cur / m.target) * 100));
             if (hudMissionText) hudMissionText.innerText = m.text;
-            if (hudMissionProg) hudMissionProg.innerText = `${cur}/${m.target} • +${m.reward} ★`;
+            if (hudMissionProg) hudMissionProg.innerText = `${cur} / ${m.target}`;
+            if (missionPopReward) missionPopReward.innerText = `+${m.reward} ★`;
+            if (missionPopFill) missionPopFill.style.width = `${pct}%`;
             if (goMissionText) goMissionText.innerText = m.text;
             if (goMissionProg) goMissionProg.innerText = `${cur}/${m.target} • +${m.reward} ★`;
         }
+
+        missionBtnHUD.addEventListener('click', (e) => {
+            e.stopPropagation();
+            updateMissionUI();
+            const willOpen = missionPopover.classList.contains('hidden');
+            missionPopover.classList.toggle('hidden', !willOpen);
+            missionBtnHUD.classList.toggle('open', willOpen);
+        });
+
+        missionPopover.addEventListener('click', (e) => {
+            e.stopPropagation();
+            missionPopover.classList.add('hidden');
+            missionBtnHUD.classList.remove('open');
+        });
 
         function checkMissionComplete() {
             if (state !== 'PLAYING') return;
@@ -5394,7 +5553,8 @@
             gameOverScreen.classList.add('hidden');
             pauseScreen.classList.add('hidden');
             pauseBtnHUD.classList.add('hidden');
-            hudMissionPill.classList.add('hidden');
+            missionPopover.classList.add('hidden');
+            missionBtnHUD.classList.remove('open');
             scoreWrap.classList.add('hidden');
             document.body.classList.remove('playing-mode');
             comboCol.classList.add('hidden');
