@@ -1178,6 +1178,7 @@
         }
 
         #startScreen .cta-btn {
+            font-family: 'Outfit', sans-serif;
             margin-top: 0;
             min-width: 236px;
             padding: 15px 48px;
@@ -1738,12 +1739,12 @@
                 </div>
 
                 <div class="start-primary-stack">
-                    <div class="cta-btn">
+                    <button id="playBtn" class="cta-btn" type="button">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                             <polygon points="6,4 20,12 6,20" />
                         </svg>
                         <span>PLAY</span>
-                    </div>
+                    </button>
                     <button id="openShopStartBtn" class="hangar-btn" type="button">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4833,9 +4834,7 @@
             if (isShopOpen) return;
             audio.init();
 
-            if (state === 'START') {
-                tryRestart();
-            } else if (state === 'PLAYING' && !isPaused) {
+            if (state === 'PLAYING' && !isPaused) {
                 player.jump();
             } else if (state === 'GAMEOVER') {
                 if (Date.now() - gameOverTime > 1500) {
@@ -4843,6 +4842,13 @@
                 }
             }
         }
+
+        document.getElementById('playBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isShopOpen || state !== 'START') return;
+            audio.init();
+            tryRestart();
+        });
 
         // =========================================
         // SHIP HANGAR (SHOP) & PROGRESSION
