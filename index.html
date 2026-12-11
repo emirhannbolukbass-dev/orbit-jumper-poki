@@ -2388,7 +2388,7 @@
         }
 
         function buildRealisticPlanetSprite(theme) {
-            const size = 128;
+            const size = 256;
             const off = document.createElement('canvas');
             off.width = size;
             off.height = size;
@@ -2400,19 +2400,24 @@
             const half = size * 0.5;
             const rad = half - 2;
 
-            // Sun light from top-right (matches start-bg.jpg rim lighting)
-            const lx = 0.62, ly = -0.56, lz = 0.55;
+            // Crisp sunlight from top-right (matches Start screen planet lighting)
+            const lx = 0.64, ly = -0.54, lz = 0.54;
 
-            // Pre-generate deterministic surface craters for cratered worlds
+            // Multi-scale craters (large basins, medium craters, fine micro-craters)
             const craters = [];
-            if (theme.style === 'cratered') {
-                for (let i = 0; i < 14; i++) {
+            if (theme.style === 'cratered' || theme.name === 'marsRinged') {
+                const count = theme.style === 'cratered' ? 42 : 24;
+                for (let i = 0; i < count; i++) {
                     const a = hash2D(i, 1, theme.seed) * Math.PI * 2;
-                    const dist = Math.sqrt(hash2D(i, 2, theme.seed)) * 0.82;
+                    const dist = Math.sqrt(hash2D(i, 2, theme.seed)) * 0.88;
+                    const tier = i < 6 ? (0.095 + hash2D(i, 3, theme.seed) * 0.11)
+                        : i < 18 ? (0.042 + hash2D(i, 3, theme.seed) * 0.055)
+                        : (0.016 + hash2D(i, 3, theme.seed) * 0.028);
                     craters.push({
                         x: Math.cos(a) * dist,
                         y: Math.sin(a) * dist,
-                        r: 0.06 + hash2D(i, 3, theme.seed) * 0.14
+                        r: tier,
+                        r2: tier * tier
                     });
                 }
             }
@@ -2421,6 +2426,29 @@
             const [mR, mG, mB] = theme.cMid;
             const [lR, lG, lB] = theme.cLow;
             const [rimR, rimG, rimB] = theme.rimCol;
+            const isBanded = theme.style === 'banded' || theme.name === 'amberSaturn';
+
+            // Helper for height/albedo at a given spherical UV (used for crisp 3D bump mapping)
+            const sampleSurface = (u, v) => {
+                if (isBanded) {
+                    const warp = fbmNoise(u * 2.4, v * 2.4, theme.seed, 3) * 0.58;
+                    const bandWave = 0.5 + 0.5 * Math.sin((v * 5.8 + warp * 3.4) * Math.PI * 0.5);
+                    const wisps = fbmNoise(u * 8.5, v * 4.5, theme.seed + 31, 3);
+                    const fine = valueNoise(u * 18.0, v * 12.0, theme.seed + 53);
+                    return bandWave * 0.58 + wisps * 0.30 + fine * 0.12;
+                }
+                const broad = fbmNoise(u * 2.1, v * 2.1, theme.seed, 3);
+                const ridge = 1 - Math.abs(fbmNoise(u * 5.8, v * 5.8, theme.seed + 23, 3) * 2 - 1);
+                const grit = valueNoise(u * 19.0, v * 19.0, theme.seed + 59);
+                let h = broad * 0.58 + ridge * 0.28 + grit * 0.14;
+                // Distinct dark basalt maria basins
+                if (broad < 0.43) {
+                    h *= 0.68 + (broad / 0.43) * 0.14;
+                }
+                return h;
+            };
+
+            const eps = 0.018;
 
             for (let py = 0; py < size; py++) {
                 const ny = (py + 0.5 - half) / rad;
@@ -2430,54 +2458,60 @@
                     if (r2 > 1.0) continue;
 
                     const nz = Math.sqrt(Math.max(0, 1.0 - r2));
-                    // Anti-aliased soft outer sphere edge
-                    const edgeAlpha = r2 > 0.94 ? Math.max(0, (1.0 - Math.sqrt(r2)) / 0.03) : 1.0;
+                    // Razor-sharp anti-aliased sphere limb
+                    const edgeAlpha = r2 > 0.972 ? Math.max(0, (1.0 - Math.sqrt(r2)) / 0.014) : 1.0;
 
-                    // Spherical UV coordinates so surface texture curves naturally around the globe
-                    const u = Math.atan2(nx, nz) * 1.45;
-                    const v = Math.asin(Math.max(-1, Math.min(1, ny))) * 1.45;
+                    // Spherical projection UV
+                    const u = Math.atan2(nx, nz) * 1.48;
+                    const v = Math.asin(Math.max(-1, Math.min(1, ny))) * 1.48;
 
-                    let n;
-                    let craterShade = 0;
+                    let h = sampleSurface(u, v);
+                    let hx = sampleSurface(u + eps, v) - h;
+                    let hy = sampleSurface(u, v + eps) - h;
 
-                    if (theme.style === 'banded' || theme.style === 'ringed') {
-                        const warp = fbmNoise(u * 2.2, v * 2.2, theme.seed, 2) * 0.55;
-                        const bandWave = 0.5 + 0.5 * Math.sin((v * 5.2 + warp * 3.1) * Math.PI * 0.5);
-                        const micro = fbmNoise(u * 5.5, v * 5.5, theme.seed + 31, 2);
-                        n = bandWave * 0.65 + micro * 0.35;
-                    } else {
-                        const broad = fbmNoise(u * 1.9, v * 1.9, theme.seed, 3);
-                        const detail = fbmNoise(u * 6.5, v * 6.5, theme.seed + 41, 2);
-                        n = broad * 0.72 + detail * 0.28;
+                    // Crisp 3D normal-perturbed craters (fast AABB rejection)
+                    let craterAlbedo = 0;
+                    for (let ci = 0; ci < craters.length; ci++) {
+                        const cr = craters[ci];
+                        const cdx = nx - cr.x;
+                        if (cdx > cr.r || cdx < -cr.r) continue;
+                        const cdy = ny - cr.y;
+                        if (cdy > cr.r || cdy < -cr.r) continue;
+                        const cd2 = cdx * cdx + cdy * cdy;
+                        if (cd2 >= cr.r2) continue;
 
-                        // Subtle dark basalt maria patches
-                        if (broad < 0.42) {
-                            n *= 0.76;
-                        }
+                        const cd = Math.sqrt(cd2);
+                        const rel = cd / cr.r;
+                        const invCd = 1 / (cd + 0.0001);
+                        const rx = cdx * invCd;
+                        const ry = cdy * invCd;
 
-                        // Realistic 3D craters with shadow interior and lit rim
-                        for (let ci = 0; ci < craters.length; ci++) {
-                            const cr = craters[ci];
-                            const cdx = nx - cr.x;
-                            const cdy = ny - cr.y;
-                            const cd = Math.sqrt(cdx * cdx + cdy * cdy);
-                            if (cd < cr.r) {
-                                const rel = cd / cr.r;
-                                const dirLight = (cdx * lx + cdy * ly) / (cd + 0.001);
-                                if (rel < 0.82) {
-                                    // Bowl interior (darker on sun-facing inner wall, brighter opposite)
-                                    craterShade -= (0.22 + dirLight * 0.14) * (1 - rel * 0.5);
-                                } else {
-                                    // Raised crater rim highlight
-                                    craterShade += (0.14 + dirLight * 0.1) * (1 - (rel - 0.82) / 0.18);
-                                }
-                            }
+                        if (rel < 0.78) {
+                            // Deep concave crater bowl slope
+                            const slope = (rel / 0.78) * 0.55;
+                            hx -= rx * slope;
+                            hy -= ry * slope;
+                            craterAlbedo -= 0.14 * (1 - rel * 0.6);
+                        } else {
+                            // Sharp raised rim ridge
+                            const rimT = (rel - 0.78) / 0.22;
+                            const slope = (1 - rimT) * 0.65;
+                            hx += rx * slope;
+                            hy += ry * slope;
+                            craterAlbedo += 0.15 * (1 - rimT);
                         }
                     }
 
-                    n = Math.max(0, Math.min(1, n + craterShade));
+                    // Perturb 3D sphere normal using bump gradients for crisp photorealistic relief
+                    const bumpStrength = isBanded ? 0.45 : 1.35;
+                    let bnx = nx - hx * bumpStrength;
+                    let bny = ny - hy * bumpStrength;
+                    let bnz = nz;
+                    const bLen = Math.sqrt(bnx * bnx + bny * bny + bnz * bnz) || 1;
+                    bnx /= bLen; bny /= bLen; bnz /= bLen;
 
-                    // Mix 3-stop rocky/atmospheric albedo
+                    // Enhanced contrast albedo lookup
+                    let n = Math.max(0, Math.min(1, (h - 0.5) * 1.32 + 0.5 + craterAlbedo));
                     let aR, aG, aB;
                     if (n < 0.5) {
                         const t = n * 2;
@@ -2491,17 +2525,19 @@
                         aB = mB + (hB - mB) * t;
                     }
 
-                    // 3D Lambertian lighting + deep shadow terminator
-                    const ndotl = nx * lx + ny * ly + nz * lz;
-                    const diff = Math.max(0, Math.min(1, (ndotl + 0.18) / 1.05));
-                    const lightIntensity = 0.07 + Math.pow(diff, 1.35) * 1.08;
+                    // Crisp 3D bump-mapped diffuse + terminator shadow
+                    const smoothNdotL = nx * lx + ny * ly + nz * lz;
+                    const bumpNdotL = bnx * lx + bny * ly + bnz * lz;
+                    const termMask = Math.max(0, Math.min(1, (smoothNdotL + 0.16) / 0.42));
+                    const diff = Math.max(0, bumpNdotL) * termMask;
+                    const lightIntensity = 0.055 + Math.pow(diff, 1.15) * 1.22;
 
-                    // Fresnel atmospheric rim light on the sunlit edge
-                    const fresnel = Math.pow(1 - nz, 2.7) * Math.max(0, ndotl + 0.32);
+                    // Crisp atmospheric Fresnel rim glow on sunlit limb
+                    const fresnel = Math.pow(1 - nz, 3.0) * Math.max(0, smoothNdotL + 0.3);
 
-                    let outR = aR * lightIntensity + rimR * fresnel * 0.72;
-                    let outG = aG * lightIntensity + rimG * fresnel * 0.72;
-                    let outB = aB * lightIntensity + rimB * fresnel * 0.72;
+                    const outR = aR * lightIntensity + rimR * fresnel * 0.82;
+                    const outG = aG * lightIntensity + rimG * fresnel * 0.82;
+                    const outB = aB * lightIntensity + rimB * fresnel * 0.82;
 
                     const idx = (py * size + px) * 4;
                     data[idx] = Math.min(255, Math.max(0, outR));
@@ -2516,8 +2552,15 @@
         }
 
         const PLANET_SPRITES = {};
-        PLANET_THEMES.forEach(theme => {
-            PLANET_SPRITES[theme.name] = buildRealisticPlanetSprite(theme);
+        function getPlanetSprite(theme) {
+            if (PLANET_SPRITES[theme.name] === undefined) {
+                PLANET_SPRITES[theme.name] = buildRealisticPlanetSprite(theme);
+            }
+            return PLANET_SPRITES[theme.name];
+        }
+        // Pre-warm the 6 high-res 256px planet textures staggered while user is on Start screen (zero boot lag)
+        PLANET_THEMES.forEach((theme, idx) => {
+            setTimeout(() => getPlanetSprite(theme), 60 + idx * 55);
         });
 
         // =========================================
@@ -4321,8 +4364,8 @@
                 ctx.arc(this.x, this.y, pr * 1.36, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Draw pre-rendered high-res photorealistic planet texture sprite
-                const sprite = PLANET_SPRITES[t.name];
+                // Draw pre-rendered high-res 256px bump-mapped photorealistic planet sprite
+                const sprite = getPlanetSprite(t);
                 if (sprite) {
                     const drawSize = pr * 2.04;
                     ctx.drawImage(sprite, this.x - drawSize * 0.5, this.y - drawSize * 0.5, drawSize, drawSize);
