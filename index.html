@@ -4127,9 +4127,9 @@
                 speedBonus: Math.min(level * 0.0022, 0.014),
                 gapBonus: Math.min(level * 6, 48),
                 radiusReduction: Math.min(level * 1.5, 14),
-                pulsingChance: step >= 6 ? (step >= 18 ? 0.20 : 0.15) : 0,
-                unstableChance: step >= 15 ? (step >= 26 ? 0.16 : 0.12) : 0,
-                driftingChance: step >= 10 ? (step >= 22 ? 0.24 : 0.18) : 0,
+                pulsingChance: step >= 6 ? (step >= 18 ? 0.18 : 0.14) : 0,
+                unstableChance: step >= 15 ? (step >= 26 ? 0.15 : 0.12) : 0,
+                driftingChance: step >= 5 ? (step >= 16 ? 0.30 : 0.25) : 0,
                 boostChance: step >= 5 ? 0.14 : 0,
             };
         }
@@ -4663,25 +4663,59 @@
                 }
                 this.isBestMilestone = false;
 
-                // Drifting planet horizontal glide setup (safely clamped within screen)
+                // Moving planet glide setup (horizontal, vertical, or diagonal — safely clamped)
                 this.baseX = this.x;
+                this.baseY = this.y;
+                this.driftMode = 'none';
                 this.driftAmp = 0;
+                this.driftAmpY = 0;
                 this.driftSpeed = 0;
                 this.driftPhase = Math.random() * Math.PI * 2;
                 if (this.type === 'drifting') {
-                    const edgePad = this.baseR + 34;
+                    const edgePad = this.baseR + 30;
                     const maxSpan = width - edgePad * 2;
-                    if (maxSpan < 56) {
-                        this.type = 'normal';
+                    // Choose movement pattern based on progression step (sc)
+                    let mode = opts.driftMode || 'horizontal';
+                    if (!opts.driftMode) {
+                        const mr = Math.random();
+                        if (sc >= 16 && mr < 0.28) mode = 'diagonal';
+                        else if (sc >= 12 && mr < 0.56) mode = 'vertical';
+                        else mode = 'horizontal';
+                    }
+
+                    if (mode === 'vertical') {
+                        this.driftMode = 'vertical';
+                        this.driftAmpY = 20 + Math.random() * 10;
+                        this.driftSpeed = (0.024 + Math.random() * 0.010) * (Math.random() > 0.5 ? 1 : -1);
+                        this.y = this.baseY + Math.sin(this.driftPhase) * this.driftAmpY;
+                    } else if (maxSpan < 64) {
+                        // Ultra-narrow fallback: use vertical bob instead of cancelling movement
+                        this.driftMode = 'vertical';
+                        this.driftAmpY = 20 + Math.random() * 8;
+                        this.driftSpeed = (0.024 + Math.random() * 0.009) * (Math.random() > 0.5 ? 1 : -1);
+                        this.y = this.baseY + Math.sin(this.driftPhase) * this.driftAmpY;
                     } else {
-                        // Gently pull baseX inward if too close to an edge so it has room to glide
-                        const minCenter = edgePad + 28;
-                        const maxCenter = width - edgePad - 28;
-                        this.baseX = Math.max(minCenter, Math.min(maxCenter, this.baseX));
+                        const desiredAmp = mode === 'diagonal' ? (36 + Math.random() * 28) : (48 + Math.random() * 38);
+                        const minCenter = edgePad + Math.min(desiredAmp, maxSpan * 0.42);
+                        const maxCenter = width - edgePad - Math.min(desiredAmp, maxSpan * 0.42);
+                        if (minCenter <= maxCenter) {
+                            this.baseX = Math.max(minCenter, Math.min(maxCenter, this.baseX));
+                        } else {
+                            this.baseX = width * 0.5;
+                        }
                         const safeAmp = Math.min(this.baseX - edgePad, (width - edgePad) - this.baseX);
-                        this.driftAmp = Math.min(safeAmp, 28 + Math.random() * 24);
-                        this.driftSpeed = (0.017 + Math.random() * 0.009) * (Math.random() > 0.5 ? 1 : -1);
+                        this.driftAmp = Math.min(safeAmp, desiredAmp);
+                        this.driftMode = mode;
+                        if (mode === 'diagonal') {
+                            this.driftAmpY = (18 + Math.random() * 8) * (Math.random() > 0.5 ? 1 : -1);
+                            this.driftSpeed = (0.022 + Math.random() * 0.009) * (Math.random() > 0.5 ? 1 : -1);
+                        } else {
+                            // Slightly gentler on the very first moving planet (step 5), brisker later
+                            const baseSpd = sc <= 7 ? 0.024 : 0.027;
+                            this.driftSpeed = (baseSpd + Math.random() * 0.010) * (Math.random() > 0.5 ? 1 : -1);
+                        }
                         this.x = this.baseX + Math.sin(this.driftPhase) * this.driftAmp;
+                        this.y = this.baseY + Math.sin(this.driftPhase) * this.driftAmpY;
                     }
                 }
                 this.fadeTimer = null; // for unstable
@@ -4726,9 +4760,11 @@
                     this.r = this.baseR + Math.sin(this.phase) * this.baseR * 0.22;
                 }
 
-                if (this.type === 'drifting' && this.driftAmp > 0) {
+                if (this.type === 'drifting' && (this.driftAmp > 0 || this.driftAmpY !== 0)) {
                     this.driftPhase += this.driftSpeed * dt;
-                    this.x = this.baseX + Math.sin(this.driftPhase) * this.driftAmp;
+                    const s = Math.sin(this.driftPhase);
+                    this.x = this.baseX + s * this.driftAmp;
+                    this.y = this.baseY + s * this.driftAmpY;
                 }
 
                 if (this.fadeTimer !== null) {
@@ -4907,22 +4943,26 @@
 
                 const pr = this.getPlanetRadius();
 
-                // Drifting planet subtle horizontal glide track (behind planet body)
-                if (this.type === 'drifting' && this.driftAmp > 0 && !this.visited) {
+                // Moving planet crisp glide track (horizontal, vertical, or diagonal — behind planet body)
+                if (this.type === 'drifting' && (this.driftAmp > 0 || this.driftAmpY !== 0) && !this.visited) {
+                    const x1 = this.baseX - this.driftAmp;
+                    const y1 = this.baseY - this.driftAmpY;
+                    const x2 = this.baseX + this.driftAmp;
+                    const y2 = this.baseY + this.driftAmpY;
                     ctx.save();
-                    ctx.globalAlpha = 0.28 * this.opacity;
+                    ctx.globalAlpha = 0.38 * this.opacity;
                     ctx.strokeStyle = '#93C5FD';
-                    ctx.lineWidth = 1.4;
+                    ctx.lineWidth = 1.6;
                     ctx.setLineDash([4, 5]);
                     ctx.beginPath();
-                    ctx.moveTo(this.baseX - this.driftAmp, this.y);
-                    ctx.lineTo(this.baseX + this.driftAmp, this.y);
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
                     ctx.stroke();
                     ctx.setLineDash([]);
-                    ctx.fillStyle = '#BFDBFE';
+                    ctx.fillStyle = '#DBEAFE';
                     ctx.beginPath();
-                    ctx.arc(this.baseX - this.driftAmp, this.y, 2.5, 0, Math.PI * 2);
-                    ctx.arc(this.baseX + this.driftAmp, this.y, 2.5, 0, Math.PI * 2);
+                    ctx.arc(x1, y1, 2.8, 0, Math.PI * 2);
+                    ctx.arc(x2, y2, 2.8, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
@@ -5645,7 +5685,13 @@
 
             const speed = speedVal * (Math.random() > 0.5 ? 1 : -1);
 
-            const newTarget = new Orbit(y, false, step, { r: radius, x: x, speed: speed });
+            // Guarantee the first smooth horizontal Moving Planet at step 5 so players experience it early
+            const targetOpts = { r: radius, x: x, speed: speed };
+            if (step === 5) {
+                targetOpts.type = 'drifting';
+                targetOpts.driftMode = 'horizontal';
+            }
+            const newTarget = new Orbit(y, false, step, targetOpts);
             newTarget.isTarget = true;
 
             // Mark In-Game BEST Milestone Line on the exact planet that breaks the previous record
@@ -5684,12 +5730,14 @@
                         isBonus: true
                     });
                     bonusOrbit.isTarget = true;
-                    // Keep drifting target safely away from bonusOrbit
-                    if (newTarget.type === 'drifting') {
+                    // Keep moving target safely away from bonusOrbit
+                    if (newTarget.type === 'drifting' && newTarget.driftAmp > 0) {
                         const maxDrift = Math.max(0, Math.abs(bonusX - newTarget.baseX) - newTarget.r - bonusR - 46);
-                        if (maxDrift < 16) {
-                            newTarget.type = 'normal';
+                        if (maxDrift < 20) {
+                            // Switch to clean vertical bob so it stays moving without crowding bonusOrbit
+                            newTarget.driftMode = 'vertical';
                             newTarget.driftAmp = 0;
+                            newTarget.driftAmpY = 22;
                             newTarget.x = newTarget.baseX;
                         } else {
                             newTarget.driftAmp = Math.min(newTarget.driftAmp, maxDrift);
@@ -6569,14 +6617,14 @@
                 }
             }
 
-            // Camera
+            // Camera (tracks orbit.baseY so vertical/diagonal moving planets never cause camera jitter)
             let focusY = player.y;
             const highestTargetY = Math.min(
-                targetOrbit ? targetOrbit.y : Infinity,
-                bonusOrbit ? bonusOrbit.y : Infinity
+                targetOrbit ? (targetOrbit.baseY !== undefined ? targetOrbit.baseY : targetOrbit.y) : Infinity,
+                bonusOrbit ? (bonusOrbit.baseY !== undefined ? bonusOrbit.baseY : bonusOrbit.y) : Infinity
             );
             if (player.orbit) {
-                focusY = player.orbit.y;
+                focusY = player.orbit.baseY !== undefined ? player.orbit.baseY : player.orbit.y;
             } else if (highestTargetY < Infinity && player.y < highestTargetY) {
                 // If player flies PAST all active targets, lock camera so player flies off screen
                 focusY = highestTargetY;
@@ -6809,7 +6857,7 @@
 
             // Draw In-Game BEST Milestone Line (behind planets)
             if (state === 'PLAYING' && nextTarget && nextTarget.isBestMilestone && !bestLineCrossed && runStartBest >= 3) {
-                const ly = nextTarget.y;
+                const ly = nextTarget.baseY !== undefined ? nextTarget.baseY : nextTarget.y;
                 ctx.save();
                 const lineGrad = ctx.createLinearGradient(0, ly, width, ly);
                 lineGrad.addColorStop(0, 'rgba(245, 196, 81, 0.0)');
