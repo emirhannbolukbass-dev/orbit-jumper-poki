@@ -2587,6 +2587,11 @@
                 });
             }
 
+            playBoostJump() {
+                this._osc('triangle', 380, 1280, 0.18, 0.16);
+                this._osc('sine', 640, 1760, 0.14, 0.11, 0.02);
+            }
+
             playGameOver() {
                 // Warm filtered bass drop + soft whoosh
                 this._osc('triangle', 220, 48, 0.52, 0.20);
@@ -4122,8 +4127,10 @@
                 speedBonus: Math.min(level * 0.0022, 0.014),
                 gapBonus: Math.min(level * 6, 48),
                 radiusReduction: Math.min(level * 1.5, 14),
-                pulsingChance: step >= 6 ? (step >= 18 ? 0.22 : 0.16) : 0,
-                unstableChance: step >= 15 ? (step >= 26 ? 0.18 : 0.13) : 0,
+                pulsingChance: step >= 6 ? (step >= 18 ? 0.20 : 0.15) : 0,
+                unstableChance: step >= 15 ? (step >= 26 ? 0.16 : 0.12) : 0,
+                driftingChance: step >= 10 ? (step >= 22 ? 0.24 : 0.18) : 0,
+                boostChance: step >= 5 ? 0.14 : 0,
             };
         }
 
@@ -4651,6 +4658,31 @@
                     const roll = Math.random();
                     if (roll < diff.unstableChance) this.type = 'unstable';
                     else if (roll < diff.unstableChance + diff.pulsingChance) this.type = 'pulsing';
+                    else if (roll < diff.unstableChance + diff.pulsingChance + diff.driftingChance) this.type = 'drifting';
+                    else if (roll < diff.unstableChance + diff.pulsingChance + diff.driftingChance + diff.boostChance) this.type = 'boost';
+                }
+                this.isBestMilestone = false;
+
+                // Drifting planet horizontal glide setup (safely clamped within screen)
+                this.baseX = this.x;
+                this.driftAmp = 0;
+                this.driftSpeed = 0;
+                this.driftPhase = Math.random() * Math.PI * 2;
+                if (this.type === 'drifting') {
+                    const edgePad = this.baseR + 34;
+                    const maxSpan = width - edgePad * 2;
+                    if (maxSpan < 56) {
+                        this.type = 'normal';
+                    } else {
+                        // Gently pull baseX inward if too close to an edge so it has room to glide
+                        const minCenter = edgePad + 28;
+                        const maxCenter = width - edgePad - 28;
+                        this.baseX = Math.max(minCenter, Math.min(maxCenter, this.baseX));
+                        const safeAmp = Math.min(this.baseX - edgePad, (width - edgePad) - this.baseX);
+                        this.driftAmp = Math.min(safeAmp, 28 + Math.random() * 24);
+                        this.driftSpeed = (0.017 + Math.random() * 0.009) * (Math.random() > 0.5 ? 1 : -1);
+                        this.x = this.baseX + Math.sin(this.driftPhase) * this.driftAmp;
+                    }
                 }
                 this.fadeTimer = null; // for unstable
                 this.fadeMax = 210; // frames (~3.5s)
@@ -4692,6 +4724,11 @@
 
                 if (this.type === 'pulsing') {
                     this.r = this.baseR + Math.sin(this.phase) * this.baseR * 0.22;
+                }
+
+                if (this.type === 'drifting' && this.driftAmp > 0) {
+                    this.driftPhase += this.driftSpeed * dt;
+                    this.x = this.baseX + Math.sin(this.driftPhase) * this.driftAmp;
                 }
 
                 if (this.fadeTimer !== null) {
@@ -4870,6 +4907,26 @@
 
                 const pr = this.getPlanetRadius();
 
+                // Drifting planet subtle horizontal glide track (behind planet body)
+                if (this.type === 'drifting' && this.driftAmp > 0 && !this.visited) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.28 * this.opacity;
+                    ctx.strokeStyle = '#93C5FD';
+                    ctx.lineWidth = 1.4;
+                    ctx.setLineDash([4, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(this.baseX - this.driftAmp, this.y);
+                    ctx.lineTo(this.baseX + this.driftAmp, this.y);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = '#BFDBFE';
+                    ctx.beginPath();
+                    ctx.arc(this.baseX - this.driftAmp, this.y, 2.5, 0, Math.PI * 2);
+                    ctx.arc(this.baseX + this.driftAmp, this.y, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
                 // Real stylized planet filling the orbit (ship orbits close to the planet's edge or along its ring)
                 this._drawPlanetBody(ctx, pr, behindPlayer);
 
@@ -4913,6 +4970,40 @@
                     ctx.stroke();
                     ctx.fillStyle = '#FFE48F';
                     ctx.fillText('+3  ★4', this.x, badgeY + 0.5);
+                    ctx.restore();
+                }
+
+                // Sling Boost planet electric-cyan kinetic halo & badge
+                if (this.type === 'boost' && !this.visited) {
+                    const pulse = 0.55 + 0.35 * Math.sin(this.phase * 2.2);
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(125, 211, 252, ${pulse * 0.85 * this.opacity})`;
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([7, 5]);
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.r + 4, this.phase * 1.4, this.phase * 1.4 + Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    const bob = Math.sin(this.phase * 2) * 2;
+                    const badgeY = this.y - this.r - 13 + bob;
+                    ctx.globalAlpha = 0.92 * this.opacity;
+                    ctx.fillStyle = 'rgba(10, 22, 36, 0.82)';
+                    ctx.beginPath();
+                    if (typeof ctx.roundRect === 'function') {
+                        ctx.roundRect(this.x - 24, badgeY - 8, 48, 16, 8);
+                    } else {
+                        ctx.rect(this.x - 24, badgeY - 8, 48, 16);
+                    }
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.fillStyle = '#BAE6FD';
+                    ctx.font = '800 9.5px Outfit, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('SLING', this.x, badgeY + 0.5);
                     ctx.restore();
                 }
 
@@ -4964,6 +5055,8 @@
                 this.trail = [];
                 this.orbitStayTime = 0;
                 this.wasFastHop = false;
+                this.boostCharged = false;
+                this.isBoostJumping = false;
                 this.updatePosition();
             }
 
@@ -5080,8 +5173,8 @@
             drawTrail(ctx) {
                 if (this.trail.length < 2) return;
                 const skin = getSkinConfig(selectedSkin);
-                const col = isFever ? '#F5C451' : (this.isJumping ? skin.jumpTrail : skin.trailColor);
-                const maxW = this.isJumping ? (isFever ? 9 : 6.5) : (isFever ? 6.5 : 4.2);
+                const col = this.isBoostJumping ? '#7DD3FC' : (isFever ? '#F5C451' : (this.isJumping ? skin.jumpTrail : skin.trailColor));
+                const maxW = this.isBoostJumping ? 8.8 : (this.isJumping ? (isFever ? 9 : 6.5) : (isFever ? 6.5 : 4.2));
 
                 ctx.save();
                 ctx.lineCap = 'round';
@@ -5104,18 +5197,25 @@
                 this.isJumping = true;
                 this.wasFastHop = (planetsLanded >= 1 && this.orbitStayTime <= 48);
 
+                const useBoost = this.boostCharged || (this.orbit && this.orbit.type === 'boost');
+                this.boostCharged = false;
+                this.isBoostJumping = Boolean(useBoost);
+
                 const jumpAngle = this.orbit.getTangentAngle(this.angle);
-                const speed = 16;
+                const speed = useBoost ? 21.5 : 16;
                 this.vx = Math.cos(jumpAngle) * speed;
                 this.vy = Math.sin(jumpAngle) * speed;
 
-                // Jump burst particles (skin-themed)
+                // Jump burst particles (skin-themed or cyan plasma when Sling Boosted)
                 const skin = getSkinConfig(selectedSkin);
-                const burstCol = isFever ? '#F5C451' : skin.sparkColor;
-                for (let i = 0; i < 12; i++) {
-                    particles.push(new Particle(this.x, this.y, burstCol, 4, 1.6, 22));
+                const burstCol = useBoost ? '#7DD3FC' : (isFever ? '#F5C451' : skin.sparkColor);
+                for (let i = 0; i < (useBoost ? 18 : 12); i++) {
+                    particles.push(new Particle(this.x, this.y, burstCol, useBoost ? 5.5 : 4, useBoost ? 2.0 : 1.6, 22));
                 }
-                if (selectedSkin === 'ufo' || selectedSkin === 'aegis' || selectedSkin === 'phoenix' || selectedSkin === 'eclipse' || selectedSkin === 'celestial') {
+                if (useBoost) {
+                    shockwaves.push(new Shockwave(this.x, this.y, 6, 36, '#7DD3FC'));
+                    haptic(14);
+                } else if (selectedSkin === 'ufo' || selectedSkin === 'aegis' || selectedSkin === 'phoenix' || selectedSkin === 'eclipse' || selectedSkin === 'celestial') {
                     shockwaves.push(new Shockwave(this.x, this.y, 4, 24, burstCol));
                 }
                 if (selectedSkin === 'eclipse') {
@@ -5127,12 +5227,19 @@
                 this.lastOrbit = this.orbit;
                 this.orbit = null;
 
-                audio.playJump(selectedSkin);
+                if (useBoost) {
+                    audio.playBoostJump();
+                } else {
+                    audio.playJump(selectedSkin);
+                }
             }
 
             attach(orbit) {
                 const didFastHop = this.wasFastHop;
+                const landedFromBoost = this.isBoostJumping;
                 this.wasFastHop = false;
+                this.isBoostJumping = false;
+                this.boostCharged = (orbit.type === 'boost');
                 this.orbitStayTime = 0;
                 this.orbit = orbit;
                 this.isJumping = false;
@@ -5177,11 +5284,18 @@
                     }
 
                     const basePts = orbit.isBonus ? (isFever ? 4 : 3) : (isFever ? 2 : 1);
-                    const points = doubleActive ? basePts * 2 : basePts;
+                    const points = (doubleActive ? basePts * 2 : basePts) + (landedFromBoost ? 1 : 0);
                     score += points;
                     scoreDisplay.innerText = score;
                     scoreDisplay.classList.add('pop');
                     setTimeout(() => scoreDisplay.classList.remove('pop'), 120);
+
+                    if (landedFromBoost) {
+                        floatingTexts.push(new FloatingText(this.x, this.y - 34, 'SLING LAND! +1', '#7DD3FC', 13));
+                    }
+                    if (orbit.type === 'boost') {
+                        floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 20, 'SLING READY!', '#BAE6FD', 14));
+                    }
 
                     // Golden Bonus Planet extra star jackpot (+4 ★)
                     if (orbit.isBonus) {
@@ -5225,12 +5339,24 @@
                         setTimeout(() => comboDisplay.classList.remove('pop'), 120);
                     }
 
-                    // Best score
+                    // Best score & In-Game BEST Milestone Line celebration
                     if (score > bestScore) {
                         bestScore = score;
                         localStorage.setItem('orbitJumperBest', bestScore);
                         syncStatsUI();
-                        if (!bestBrokenThisRun && score >= 5) {
+                        if (runStartBest >= 3 && !bestLineCrossed) {
+                            bestLineCrossed = true;
+                            orbit.isBestMilestone = false;
+                            audio.playUnlock();
+                            haptic([15, 25, 40]);
+                            triggerHappyTime(0.8);
+                            shockwaves.push(new Shockwave(orbit.x, orbit.y, pr, pr + 96, '#FFE48F'));
+                            floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 48, 'NEW BEST!', '#FFE48F', 20));
+                            for (let b = 0; b < 32; b++) {
+                                const bx = (width / 32) * b + Math.random() * 12;
+                                particles.push(new Particle(bx, orbit.y, b % 2 === 0 ? '#FFE48F' : '#FFFFFF', 5.5, 2.2, 36));
+                            }
+                        } else if (!bestBrokenThisRun && score >= 5) {
                             bestBrokenThisRun = true;
                             triggerHappyTime(0.6);
                         }
@@ -5285,6 +5411,17 @@
                     ctx.globalAlpha = 1;
                 }
 
+                // Sling Boost charged / boosting kinetic ring
+                if (this.boostCharged || this.isBoostJumping) {
+                    ctx.strokeStyle = '#7DD3FC';
+                    ctx.lineWidth = 2;
+                    ctx.globalAlpha = 0.6 + 0.3 * Math.sin(Date.now() * 0.018);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, s + 5, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                }
+
                 // Fever aura ring
                 if (isFever) {
                     ctx.strokeStyle = '#F5C451';
@@ -5313,6 +5450,8 @@
         let runRinged = 0;
         let runCloseCalls = 0;
         let bestBrokenThisRun = false;
+        let runStartBest = 0;
+        let bestLineCrossed = false;
         let combo = 0;
         let maxCombo = 0;
         let isNewBest = false;
@@ -5361,6 +5500,8 @@
             runRinged = 0;
             runCloseCalls = 0;
             bestBrokenThisRun = false;
+            runStartBest = bestScore;
+            bestLineCrossed = false;
             startDemoShip = null;
             combo = 0;
             maxCombo = 0;
@@ -5507,6 +5648,14 @@
             const newTarget = new Orbit(y, false, step, { r: radius, x: x, speed: speed });
             newTarget.isTarget = true;
 
+            // Mark In-Game BEST Milestone Line on the exact planet that breaks the previous record
+            if (runStartBest >= 3 && !bestLineCrossed) {
+                const nextMinPts = (doubleActive ? 2 : 1) * ((combo + 1 >= 5) ? 2 : 1);
+                if (score + nextMinPts > runStartBest) {
+                    newTarget.isBestMilestone = true;
+                }
+            }
+
             orbits.push(newTarget);
             targetOrbit = newTarget;
             bonusOrbit = null;
@@ -5535,6 +5684,17 @@
                         isBonus: true
                     });
                     bonusOrbit.isTarget = true;
+                    // Keep drifting target safely away from bonusOrbit
+                    if (newTarget.type === 'drifting') {
+                        const maxDrift = Math.max(0, Math.abs(bonusX - newTarget.baseX) - newTarget.r - bonusR - 46);
+                        if (maxDrift < 16) {
+                            newTarget.type = 'normal';
+                            newTarget.driftAmp = 0;
+                            newTarget.x = newTarget.baseX;
+                        } else {
+                            newTarget.driftAmp = Math.min(newTarget.driftAmp, maxDrift);
+                        }
+                    }
                     orbits.push(bonusOrbit);
                 }
             }
@@ -6319,7 +6479,25 @@
 
                     if (d < hitDist) {
                         sat.nearMissPending = false;
-                        if (hasShield) {
+                        if (player.isBoostJumping) {
+                            // Sling Boost smashes straight through satellites without spending Shield!
+                            sat.destroyed = true;
+                            totalStars += 2;
+                            runStars += 2;
+                            localStorage.setItem('orbitJumperStars', totalStars);
+                            syncStatsUI();
+                            updateShopBadges();
+                            checkMissionComplete();
+                            audio.playCloseCall();
+                            haptic([15, 20, 25]);
+                            shockwaves.push(new Shockwave(sat.x, sat.y, 6, 44, '#7DD3FC'));
+                            floatingTexts.push(new FloatingText(sat.x, sat.y - 16, 'BOOST SMASH! +2 ★', '#BAE6FD', 15));
+                            for (let j = 0; j < 22; j++) {
+                                particles.push(new Particle(sat.x, sat.y, j % 2 === 0 ? '#7DD3FC' : '#FFFFFF', 6.5, 2.0, 28));
+                            }
+                            screenShake = 13;
+                            satellites.splice(i, 1);
+                        } else if (hasShield) {
                             hasShield = false;
                             shieldIndicator.classList.add('hidden');
                             audio.playShieldBreak();
@@ -6627,6 +6805,51 @@
             // Draw player ribbon trail behind planets if needed
             if (activeShip && state !== 'GAMEOVER' && playerBehindPlanet) {
                 activeShip.drawTrail(ctx);
+            }
+
+            // Draw In-Game BEST Milestone Line (behind planets)
+            if (state === 'PLAYING' && nextTarget && nextTarget.isBestMilestone && !bestLineCrossed && runStartBest >= 3) {
+                const ly = nextTarget.y;
+                ctx.save();
+                const lineGrad = ctx.createLinearGradient(0, ly, width, ly);
+                lineGrad.addColorStop(0, 'rgba(245, 196, 81, 0.0)');
+                lineGrad.addColorStop(0.14, 'rgba(245, 196, 81, 0.55)');
+                lineGrad.addColorStop(0.86, 'rgba(245, 196, 81, 0.55)');
+                lineGrad.addColorStop(1, 'rgba(245, 196, 81, 0.0)');
+                ctx.strokeStyle = lineGrad;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.moveTo(0, ly);
+                ctx.lineTo(width, ly);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Place compact BEST pill on the opposite side of the target planet
+                const labelText = `BEST ${runStartBest}`;
+                const pillW = Math.max(66, labelText.length * 7.5 + 22);
+                const onLeft = nextTarget.x > width * 0.5;
+                const pillX = onLeft ? 14 : (width - pillW - 14);
+                const pillY = ly - 11;
+
+                ctx.fillStyle = 'rgba(14, 18, 30, 0.84)';
+                ctx.beginPath();
+                if (typeof ctx.roundRect === 'function') {
+                    ctx.roundRect(pillX, pillY, pillW, 22, 11);
+                } else {
+                    ctx.rect(pillX, pillY, pillW, 22);
+                }
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(245, 196, 81, 0.65)';
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+
+                ctx.fillStyle = '#FFE48F';
+                ctx.font = '800 10.5px Outfit, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`★ ${labelText}`, pillX + pillW * 0.5, ly + 0.5);
+                ctx.restore();
             }
 
             // Draw orbits
