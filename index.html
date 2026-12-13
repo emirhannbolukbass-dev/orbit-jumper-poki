@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Orbit Jumper</title>
     <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1224,7 +1225,7 @@
             box-shadow: 0 3px 0 rgba(8, 14, 22, 0.6);
         }
 
-        #startScreen .hangar-btn > svg {
+        #startScreen .hangar-btn>svg {
             width: 14px;
             height: 14px;
             color: #F5C451;
@@ -1286,7 +1287,7 @@
             transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
         }
 
-        #startScreen .boost-chip + .boost-chip::before {
+        #startScreen .boost-chip+.boost-chip::before {
             content: '';
             position: absolute;
             left: 0;
@@ -1345,7 +1346,7 @@
             box-shadow: none;
         }
 
-        #startScreen .boost-chip.active + .boost-chip::before,
+        #startScreen .boost-chip.active+.boost-chip::before,
         #startScreen .boost-chip.active::before {
             opacity: 0;
         }
@@ -1552,6 +1553,49 @@
             right: 72px;
         }
 
+        /* Hide top HUD stats on Start/Game Over (shown under title on Start, top-left during gameplay) */
+        body:not(.playing-mode) .hud-stats-top {
+            display: none;
+        }
+
+        .start-stats-pill {
+            display: inline-flex;
+            align-items: center;
+            height: 38px;
+            margin-top: 14px;
+            background: rgba(12, 21, 34, 0.86);
+            border: 1.5px solid rgba(56, 84, 118, 0.75);
+            border-radius: 999px;
+            box-shadow: 0 4px 0 rgba(7, 12, 20, 0.5);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            overflow: hidden;
+        }
+
+        .start-stats-pill .ss-seg {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 14px;
+            height: 100%;
+            font-size: 0.86rem;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+        }
+
+        .start-stats-pill .ss-seg.stars {
+            color: #F5C451;
+            border-right: 1.5px solid rgba(56, 84, 118, 0.55);
+        }
+
+        .start-stats-pill .ss-seg.best {
+            color: #E2ECF5;
+        }
+
+        .start-stats-pill .ss-seg.best svg {
+            color: #F5C451;
+        }
+
         /* Block Blast-style clean HUD during gameplay: borderless top-left Best + Stars, big centered Score, compact top-right icons */
         body.playing-mode .hud-stats-top {
             left: 22px;
@@ -1596,13 +1640,16 @@
                 padding: 0;
                 gap: 4px;
             }
+
             .score-display {
                 font-size: 2.5rem;
             }
+
             .combo-display {
                 font-size: 0.78rem;
                 padding: 4px 10px;
             }
+
             .mute-btn-hud,
             .pause-btn-hud,
             .mission-btn-hud {
@@ -1610,24 +1657,30 @@
                 width: 38px;
                 height: 38px;
             }
+
             .mute-btn-hud,
             .pause-btn-hud {
                 right: 14px;
             }
+
             .mission-btn-hud {
                 right: 58px;
                 font-size: 0.88rem;
             }
+
             body.playing-mode .mute-btn-hud {
                 right: 58px;
             }
+
             body.playing-mode .mission-btn-hud {
                 right: 102px;
             }
+
             .mission-popover {
                 top: calc(60px + env(safe-area-inset-top, 0px));
                 right: 14px;
             }
+
             .hud-stats-top {
                 top: calc(14px + env(safe-area-inset-top, 0px));
                 height: 38px;
@@ -1635,6 +1688,7 @@
                 right: auto;
                 transform: translateX(-50%);
             }
+
             body.playing-mode .hud-stats-top {
                 left: 14px;
                 right: auto;
@@ -1642,10 +1696,12 @@
                 transform: none;
                 gap: 10px;
             }
+
             body.playing-mode .hud-stats-top .star-hud-wrap,
             body.playing-mode .hud-stats-top .best-score-wrap {
                 font-size: 0.92rem;
             }
+
             .hud-stats-top .star-hud-wrap,
             .hud-stats-top .best-score-wrap {
                 height: 36px;
@@ -1653,55 +1709,77 @@
                 font-size: 0.8rem;
                 gap: 5px;
             }
+
             .power-up-bar {
                 top: calc(62px + env(safe-area-inset-top, 0px));
                 right: 14px;
                 padding: 5px 10px;
             }
+
             .shield-indicator {
                 bottom: calc(20px + env(safe-area-inset-bottom, 0px));
                 font-size: 0.76rem;
                 padding: 5px 14px;
             }
+
             .start-center {
                 width: 100%;
                 max-width: 360px;
             }
+
             .logo-arc-svg {
                 width: 205px;
             }
+
             #startScreen .game-title {
                 font-size: clamp(2.5rem, 11.5vw, 3.3rem);
                 letter-spacing: 2px;
             }
+
+            .start-stats-pill {
+                height: 32px;
+                margin-top: 8px;
+            }
+
+            .start-stats-pill .ss-seg {
+                padding: 0 11px;
+                font-size: 0.76rem;
+            }
+
             .start-primary-stack {
                 margin-top: 20px;
                 gap: 10px;
             }
+
             #startScreen .cta-btn {
                 min-width: 210px;
                 padding: 14px 36px;
                 font-size: 1.2rem;
             }
+
             #startScreen .boost-bar {
                 margin-top: 20px;
                 width: auto;
             }
+
             #startScreen .boost-options {
                 gap: 0;
                 width: auto;
                 justify-content: center;
             }
+
             #startScreen .boost-chip {
                 width: min(88px, 27vw);
                 height: 66px;
                 padding: 7px 4px 6px;
                 font-size: 0.62rem;
             }
+
             .boost-icon-circle {
                 width: 28px;
                 height: 28px;
             }
+
             .modal-card {
                 width: min(350px, 92vw);
                 min-width: 0;
@@ -1709,14 +1787,17 @@
                 max-height: 90dvh;
                 overflow-y: auto;
             }
+
             .shop-card {
                 width: 94vw;
                 padding: 20px 14px;
                 max-height: 88dvh;
             }
+
             .modal-title {
                 font-size: 1.85rem;
             }
+
             .final-score {
                 font-size: 3rem;
             }
@@ -1727,31 +1808,48 @@
             #startScreen {
                 padding: 10px 16px;
             }
+
             .logo-arc-svg {
                 width: 155px;
                 margin-bottom: -6px;
             }
+
             #startScreen .game-title {
                 font-size: 2.1rem;
                 line-height: 0.9;
             }
+
+            .start-stats-pill {
+                height: 32px;
+                margin-top: 8px;
+            }
+
+            .start-stats-pill .ss-seg {
+                padding: 0 11px;
+                font-size: 0.76rem;
+            }
+
             .start-primary-stack {
                 flex-direction: row;
                 margin-top: 12px;
                 gap: 10px;
             }
+
             #startScreen .cta-btn {
                 min-width: 168px;
                 padding: 10px 28px;
                 font-size: 1.05rem;
             }
+
             #startScreen .hangar-btn {
                 padding: 10px 18px;
             }
+
             #startScreen .boost-bar {
                 margin-top: 12px;
                 gap: 6px;
             }
+
             #startScreen .boost-chip {
                 width: 86px;
                 height: 62px;
@@ -1759,14 +1857,17 @@
                 gap: 4px;
                 font-size: 0.62rem;
             }
+
             .boost-icon-circle {
                 width: 24px;
                 height: 24px;
             }
+
             .boost-icon-circle svg {
                 width: 13px;
                 height: 13px;
             }
+
             .modal-card {
                 padding: 18px 22px;
                 max-height: 92dvh;
@@ -1841,7 +1942,8 @@
         <div class="biome-toast" id="biomeToast">DEEP SPACE</div>
         <div class="unlock-toast" id="unlockToast">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                <polygon
+                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
             <span id="unlockToastText">NEW SHIP UNLOCKED!</span>
         </div>
@@ -1873,7 +1975,8 @@
                                 <stop offset="100%" stop-color="#FFE48F" stop-opacity="1" />
                             </linearGradient>
                         </defs>
-                        <path d="M 14 30 Q 130 -4 234 22" stroke="url(#orbitArcGrad)" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" />
+                        <path d="M 14 30 Q 130 -4 234 22" stroke="url(#orbitArcGrad)" stroke-width="2.2"
+                            stroke-dasharray="5 4" stroke-linecap="round" />
                         <path d="M 64 13 L 66 8 L 68 13 L 73 15 L 68 17 L 66 22 L 64 17 L 59 15 Z" fill="#F5C451" />
                         <g transform="translate(238, 22) rotate(16)">
                             <path d="M 9 0 C 4 -4 -2 -4 -7 -2.5 L -7 2.5 C -2 4 4 4 9 0 Z" fill="#F8FAFC" />
@@ -1890,12 +1993,34 @@
                     </h1>
                 </div>
 
+                <div class="start-stats-pill" id="startStatsPill">
+                    <div class="ss-seg stars">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                        <span id="startStarDisplay">0</span>
+                    </div>
+                    <div class="ss-seg best">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                            <path d="M4 22h16" />
+                            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                        </svg>
+                        <span id="startBestDisplay">BEST 0</span>
+                    </div>
+                </div>
+
                 <div class="boost-bar" id="boostBar">
                     <span class="boost-bar-title" id="boostBarTitle">WATCH AD • START BOOST</span>
                     <div class="boost-options">
                         <button type="button" class="boost-chip" data-boost="shield">
                             <div class="boost-icon-circle shield">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6EC2FF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6EC2FF"
+                                    stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                                 </svg>
                             </div>
@@ -1904,8 +2029,11 @@
                         </button>
                         <button type="button" class="boost-chip" data-boost="magnet">
                             <div class="boost-icon-circle magnet">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15" />
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C084FC"
+                                    stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <path
+                                        d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15" />
                                 </svg>
                             </div>
                             <span>Magnet</span>
@@ -1913,8 +2041,11 @@
                         </button>
                         <button type="button" class="boost-chip" data-boost="double">
                             <div class="boost-icon-circle double">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F0715A" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F0715A"
+                                    stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <polygon
+                                        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                                 </svg>
                             </div>
                             <span>2X Score</span>
@@ -1925,8 +2056,8 @@
 
                 <div class="start-primary-stack">
                     <button id="openShopStartBtn" class="hangar-btn" type="button">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path
                                 d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
                             <path
@@ -2024,8 +2155,8 @@
                 </div>
                 <div class="go-secondary-row">
                     <button id="openShopOverBtn" class="hangar-btn compact" type="button">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path
                                 d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
                             <path
@@ -2037,8 +2168,8 @@
                         <span class="badge-dot hidden" id="shopDotOver"></span>
                     </button>
                     <button id="menuOverBtn" class="hangar-btn compact" type="button">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
                         </svg>
                         <span>MENU</span>
@@ -2102,6 +2233,8 @@
         const restartHint = document.getElementById('restartHint');
         const reviveBtn = document.getElementById('reviveBtn');
         const starDisplay = document.getElementById('starDisplay');
+        const startStarDisplay = document.getElementById('startStarDisplay');
+        const startBestDisplay = document.getElementById('startBestDisplay');
         const starHudWrap = document.getElementById('starHudWrap');
         const biomeToast = document.getElementById('biomeToast');
         const shopScreen = document.getElementById('shopScreen');
@@ -2145,9 +2278,15 @@
         }
 
         let bestScore = parseInt(localStorage.getItem('orbitJumperBest')) || 0;
-        bestDisplay.innerText = `${bestScore}`;
         let totalStars = parseInt(localStorage.getItem('orbitJumperStars')) || 0;
-        starDisplay.innerText = totalStars;
+
+        function syncStatsUI() {
+            bestDisplay.innerText = `${bestScore}`;
+            if (startBestDisplay) startBestDisplay.innerText = `BEST ${bestScore}`;
+            starDisplay.innerText = totalStars;
+            if (startStarDisplay) startStarDisplay.innerText = totalStars;
+        }
+        syncStatsUI();
         let unlockedSkins = ['classic'];
         try {
             const savedSkins = JSON.parse(localStorage.getItem('orbitJumperSkins'));
@@ -2549,7 +2688,7 @@
                     const dist = Math.sqrt(hash2D(i, 2, theme.seed)) * 0.88;
                     const tier = i < 6 ? (0.095 + hash2D(i, 3, theme.seed) * 0.11)
                         : i < 18 ? (0.042 + hash2D(i, 3, theme.seed) * 0.055)
-                        : (0.016 + hash2D(i, 3, theme.seed) * 0.028);
+                            : (0.016 + hash2D(i, 3, theme.seed) * 0.028);
                     craters.push({
                         x: Math.cos(a) * dist,
                         y: Math.sin(a) * dist,
@@ -4752,7 +4891,7 @@
                         runFastHops++;
                         totalStars++;
                         localStorage.setItem('orbitJumperStars', totalStars);
-                        starDisplay.innerText = totalStars;
+                        syncStatsUI();
                         updateShopBadges();
                         floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 16, 'FAST HOP! +1 ★', '#7CDAB8', 14));
                     }
@@ -4770,7 +4909,7 @@
                     if (score > bestScore) {
                         bestScore = score;
                         localStorage.setItem('orbitJumperBest', bestScore);
-                        bestDisplay.innerText = `${bestScore}`;
+                        syncStatsUI();
                         if (!bestBrokenThisRun && score >= 5) {
                             bestBrokenThisRun = true;
                             triggerHappyTime(0.6);
@@ -5307,7 +5446,7 @@
                 missionIndex++;
                 localStorage.setItem('orbitJumperStars', totalStars);
                 localStorage.setItem('orbitJumperMissionIdx', missionIndex);
-                starDisplay.innerText = totalStars;
+                syncStatsUI();
                 updateShopBadges();
                 updateMissionUI();
                 showUnlockCelebration('', `MISSION DONE! +${m.reward} ★`);
@@ -5418,7 +5557,7 @@
                         localStorage.setItem('orbitJumperStars', totalStars);
                         localStorage.setItem('orbitJumperSkins', JSON.stringify(unlockedSkins));
                         localStorage.setItem('orbitJumperSelectedSkin', selectedSkin);
-                        starDisplay.innerText = totalStars;
+                        syncStatsUI();
                         showUnlockCelebration(skin.name);
                         updateShopBadges();
                         updateNextShipProgress();
@@ -5455,7 +5594,7 @@
                 if (success) {
                     totalStars += 25;
                     localStorage.setItem('orbitJumperStars', totalStars);
-                    starDisplay.innerText = totalStars;
+                    syncStatsUI();
                     audio.playUnlock();
                     updateShopBadges();
                     updateNextShipProgress();
@@ -5657,7 +5796,7 @@
                     }
                     totalStars -= BOOST_STAR_COST;
                     localStorage.setItem('orbitJumperStars', totalStars);
-                    starDisplay.innerText = totalStars;
+                    syncStatsUI();
                     pendingBoosts.add(type);
                     audio.playPowerUp();
                     updateShopBadges();
@@ -5861,7 +6000,7 @@
                     totalStars++;
                     runStars++;
                     localStorage.setItem('orbitJumperStars', totalStars);
-                    starDisplay.innerText = totalStars;
+                    syncStatsUI();
                     updateShopBadges();
                     checkMissionComplete();
                     starHudWrap.classList.add('pop');
@@ -5978,7 +6117,7 @@
             runCloseCalls++;
             totalStars += 2;
             localStorage.setItem('orbitJumperStars', totalStars);
-            starDisplay.innerText = totalStars;
+            syncStatsUI();
             updateShopBadges();
             checkMissionComplete();
             starHudWrap.classList.add('pop');
