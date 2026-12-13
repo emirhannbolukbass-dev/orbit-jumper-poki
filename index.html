@@ -1101,10 +1101,10 @@
            STITCH-INSPIRED POKI START SCREEN
            ========================================= */
         #startScreen {
-            background: radial-gradient(ellipse 400px 340px at 50% 52%, rgba(6, 11, 20, 0.56) 0%, rgba(6, 11, 20, 0.22) 62%, rgba(5, 9, 16, 0.45) 100%);
-            justify-content: flex-start;
+            background: radial-gradient(ellipse 460px 380px at 50% 50%, rgba(6, 11, 20, 0.32) 0%, rgba(6, 11, 20, 0.24) 55%, rgba(5, 9, 16, 0.56) 100%);
+            justify-content: center;
             align-items: center;
-            padding: calc(clamp(22px, 5.5vh, 58px) + env(safe-area-inset-top, 0px)) 20px 24px;
+            padding: calc(clamp(22px, 5vh, 52px) + env(safe-area-inset-top, 0px)) 20px calc(clamp(24px, 6vh, 56px) + env(safe-area-inset-bottom, 0px));
             overflow: hidden;
             isolation: isolate;
         }
@@ -1133,7 +1133,19 @@
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            height: 100%;
+            max-height: 760px;
             margin-top: 0;
+        }
+
+        .start-top-group,
+        .start-bottom-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
         }
 
         .logo-lockup {
@@ -1174,8 +1186,8 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 11px;
-            margin-top: 22px;
+            gap: 12px;
+            margin-top: 16px;
         }
 
         #startScreen .cta-btn {
@@ -1239,7 +1251,7 @@
         }
 
         #startScreen .boost-bar {
-            margin-top: clamp(26px, 8vh, 84px);
+            margin-top: 0;
             gap: 8px;
         }
 
@@ -1758,7 +1770,7 @@
             }
 
             #startScreen .boost-bar {
-                margin-top: clamp(24px, 7vh, 64px);
+                margin-top: 0;
                 width: auto;
             }
 
@@ -1966,6 +1978,7 @@
         <!-- Start Screen -->
         <div id="startScreen" class="screen">
             <div class="start-center">
+                <div class="start-top-group">
                 <div class="logo-lockup">
                     <svg class="logo-arc-svg" viewBox="0 0 260 36" fill="none" aria-hidden="true">
                         <defs>
@@ -2012,7 +2025,9 @@
                         <span id="startBestDisplay">BEST 0</span>
                     </div>
                 </div>
+                </div>
 
+                <div class="start-bottom-group">
                 <div class="boost-bar" id="boostBar">
                     <span class="boost-bar-title" id="boostBarTitle">WATCH AD • START BOOST</span>
                     <div class="boost-options">
@@ -2074,6 +2089,7 @@
                         </svg>
                         <span>PLAY</span>
                     </button>
+                </div>
                 </div>
             </div>
         </div>
