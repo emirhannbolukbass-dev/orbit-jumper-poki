@@ -2347,142 +2347,310 @@
         resize();
 
         // =========================================
-        // AUDIO SYSTEM (Web Audio API)
+        // =========================================
+        // AUDIO SYSTEM (Web Audio API: Music + Polished SFX)
         // =========================================
         class AudioSystem {
             constructor() {
                 this.ctx = null;
+                this.masterGain = null;
+                this.sfxBus = null;
+                this.musicGain = null;
                 this.ready = false;
                 this.isMuted = localStorage.getItem('orbitJumperMuted') === '1';
+                this._adMuted = false;
+                this._musicTimer = null;
+                this._musicPaused = true;
+                this._musicStep = 0;
             }
 
             init() {
-                if (this.ready) return;
                 try {
-                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-                    this.ready = true;
+                    if (!this.ready) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return;
+                        this.ctx = new AudioCtx();
+                        this.masterGain = this.ctx.createGain();
+                        this.masterGain.gain.setValueAtTime(this._isEffectivelyMuted() ? 0 : 1, this.ctx.currentTime);
+                        this.masterGain.connect(this.ctx.destination);
+
+                        // Warm low-pass bus for smooth, non-harsh arcade SFX
+                        this.sfxBus = this.ctx.createBiquadFilter();
+                        this.sfxBus.type = 'lowpass';
+                        this.sfxBus.frequency.setValueAtTime(5200, this.ctx.currentTime);
+                        this.sfxBus.connect(this.masterGain);
+
+                        // Soft music bus
+                        this.musicGain = this.ctx.createGain();
+                        this.musicGain.gain.setValueAtTime(0.26, this.ctx.currentTime);
+                        this.musicGain.connect(this.masterGain);
+
+                        this.ready = true;
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
                 } catch (e) { /* no audio support */ }
             }
 
-            _osc(type, freq, freqEnd, dur, vol) {
-                if (!this.ready || this.isMuted) return;
-                const c = this.ctx, t = c.currentTime;
+            _isEffectivelyMuted() {
+                return this.isMuted || this._adMuted;
+            }
+
+            syncVolume() {
+                if (!this.ready || !this.masterGain || !this.ctx) return;
+                const target = this._isEffectivelyMuted() ? 0 : 1;
+                try {
+                    this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+                    this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.02);
+                } catch (e) {
+                    this.masterGain.gain.value = target;
+                }
+            }
+
+            setMuted(muted) {
+                this.isMuted = Boolean(muted);
+                localStorage.setItem('orbitJumperMuted', this.isMuted ? '1' : '0');
+                this.syncVolume();
+            }
+
+            setAdMute(adMuted) {
+                this._adMuted = Boolean(adMuted);
+                this.syncVolume();
+            }
+
+            // Procedural lightweight Space-Arcade Background Music (108 BPM, Am -> F -> C -> G)
+            startMusic() {
+                this._musicPaused = false;
+                if (this._musicTimer) return;
+                this._musicTimer = setInterval(() => this._tickMusic(), 278);
+            }
+
+            setMusicPaused(paused) {
+                this._musicPaused = Boolean(paused);
+            }
+
+            stopMusic() {
+                this._musicPaused = true;
+                if (this._musicTimer) {
+                    clearInterval(this._musicTimer);
+                    this._musicTimer = null;
+                }
+            }
+
+            _musicVoice(type, freq, dur, vol, cutoff = 1400, attack = 0.015) {
+                if (!this.ready || this._isEffectivelyMuted() || !this.musicGain) return;
+                const c = this.ctx, t = c.currentTime + 0.01;
+                const o = c.createOscillator();
+                const f = c.createBiquadFilter();
+                const g = c.createGain();
+                o.type = type;
+                o.frequency.setValueAtTime(freq, t);
+                f.type = 'lowpass';
+                f.frequency.setValueAtTime(cutoff, t);
+                g.gain.setValueAtTime(0.0008, t);
+                g.gain.linearRampToValueAtTime(vol, t + attack);
+                g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+                o.connect(f); f.connect(g); g.connect(this.musicGain);
+                o.start(t); o.stop(t + dur + 0.02);
+            }
+
+            _tickMusic() {
+                if (!this.ready || this._musicPaused || this._isEffectivelyMuted()) return;
+                if (this.ctx && this.ctx.state === 'suspended') return;
+
+                const step = this._musicStep % 32;
+                this._musicStep++;
+
+                // 4-bar chord progression (8 eighth-notes per bar): Am, F, C, G
+                const bar = Math.floor(step / 8);
+                const beatInBar = step % 8;
+                const bassNotes = [110.0, 87.31, 130.81, 98.0]; // A2, F2, C3, G2
+                const padChords = [
+                    [220.0, 261.63, 329.63], // Am
+                    [174.61, 220.0, 261.63], // F
+                    [261.63, 329.63, 392.0], // C
+                    [196.0, 246.94, 293.66]  // G
+                ];
+                const arpPatterns = [
+                    [440.0, 523.25, 659.25, 523.25, 440.0, 659.25, 523.25, 392.0],
+                    [349.23, 440.0, 523.25, 440.0, 349.23, 523.25, 440.0, 329.63],
+                    [523.25, 659.25, 783.99, 659.25, 523.25, 783.99, 659.25, 523.25],
+                    [392.0, 493.88, 587.33, 493.88, 392.0, 587.33, 493.88, 392.0]
+                ];
+
+                // 1. Soft atmospheric pad at the start of each bar
+                if (beatInBar === 0) {
+                    const chord = padChords[bar];
+                    this._musicVoice('sine', chord[0], 2.1, 0.042, 850, 0.25);
+                    this._musicVoice('triangle', chord[1], 2.1, 0.026, 900, 0.30);
+                    this._musicVoice('sine', chord[2], 2.0, 0.024, 1100, 0.35);
+                }
+
+                // 2. Gentle rhythmic space bass pulse
+                if (beatInBar === 0 || beatInBar === 3 || beatInBar === 6) {
+                    const bFreq = bassNotes[bar];
+                    this._musicVoice('triangle', bFreq, 0.34, 0.075, 520, 0.012);
+                }
+
+                // 3. Delicate cosmic arpeggio (brightens subtly in Fever Mode)
+                const feverActive = (typeof isFever !== 'undefined' && isFever);
+                if (beatInBar % 2 === 0 || feverActive) {
+                    const arpFreq = arpPatterns[bar][beatInBar];
+                    this._musicVoice('sine', arpFreq, 0.24, feverActive ? 0.036 : 0.026, feverActive ? 2600 : 1700, 0.008);
+                    if (feverActive && (beatInBar === 2 || beatInBar === 6)) {
+                        this._musicVoice('triangle', arpFreq * 2, 0.16, 0.016, 3000, 0.006);
+                    }
+                }
+            }
+
+            _osc(type, freq, freqEnd, dur, vol, delay = 0) {
+                if (!this.ready || this._isEffectivelyMuted()) return;
+                const c = this.ctx, t = c.currentTime + delay;
                 const o = c.createOscillator(), g = c.createGain();
                 o.type = type;
                 o.frequency.setValueAtTime(freq, t);
-                if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
-                g.gain.setValueAtTime(vol, t);
+                if (freqEnd) o.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t + dur);
+                g.gain.setValueAtTime(0.001, t);
+                g.gain.linearRampToValueAtTime(vol, t + Math.min(0.008, dur * 0.15));
                 g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-                o.connect(g); g.connect(c.destination);
-                o.start(t); o.stop(t + dur);
+                o.connect(g); g.connect(this.sfxBus || this.masterGain || c.destination);
+                o.start(t); o.stop(t + dur + 0.01);
             }
 
             playJump(skinId = 'classic') {
                 if (skinId === 'ufo') {
-                    this._osc('sine', 340, 760, 0.14, 0.15);
-                    this._osc('sine', 520, 1040, 0.11, 0.08);
+                    this._osc('sine', 340, 760, 0.14, 0.14);
+                    this._osc('sine', 520, 1040, 0.11, 0.07);
                 } else if (skinId === 'shuttle') {
-                    this._osc('triangle', 320, 680, 0.15, 0.17);
-                    this._osc('sine', 480, 920, 0.12, 0.09);
+                    this._osc('triangle', 320, 680, 0.15, 0.15);
+                    this._osc('sine', 480, 920, 0.12, 0.08);
                 } else if (skinId === 'manta') {
-                    this._osc('sine', 480, 1080, 0.13, 0.14);
-                    this._osc('triangle', 720, 1440, 0.09, 0.08);
+                    this._osc('sine', 480, 1080, 0.13, 0.13);
+                    this._osc('triangle', 720, 1440, 0.09, 0.07);
                 } else if (skinId === 'viper') {
-                    this._osc('sawtooth', 320, 740, 0.1, 0.09);
-                    this._osc('triangle', 680, 1360, 0.09, 0.1);
+                    this._osc('sawtooth', 320, 740, 0.1, 0.07);
+                    this._osc('triangle', 680, 1360, 0.09, 0.09);
                 } else if (skinId === 'comet') {
-                    this._osc('triangle', 660, 1320, 0.13, 0.14);
-                    this._osc('sine', 990, 1650, 0.1, 0.08);
+                    this._osc('triangle', 660, 1320, 0.13, 0.13);
+                    this._osc('sine', 990, 1650, 0.1, 0.07);
                 } else if (skinId === 'phoenix') {
-                    this._osc('triangle', 440, 960, 0.15, 0.16);
-                    this._osc('sine', 660, 1320, 0.13, 0.11);
+                    this._osc('triangle', 440, 960, 0.15, 0.14);
+                    this._osc('sine', 660, 1320, 0.13, 0.09);
                 } else if (skinId === 'hornet') {
-                    this._osc('triangle', 500, 1020, 0.11, 0.13);
-                    this._osc('sawtooth', 260, 520, 0.08, 0.06);
+                    this._osc('triangle', 500, 1020, 0.11, 0.12);
+                    this._osc('sawtooth', 260, 520, 0.08, 0.05);
                 } else if (skinId === 'aegis') {
-                    this._osc('sine', 420, 960, 0.15, 0.14);
-                    this._osc('triangle', 840, 1480, 0.12, 0.09);
+                    this._osc('sine', 420, 960, 0.15, 0.13);
+                    this._osc('triangle', 840, 1480, 0.12, 0.08);
                 } else if (skinId === 'celestial') {
-                    this._osc('sine', 523, 1047, 0.17, 0.14);
-                    this._osc('triangle', 784, 1568, 0.15, 0.11);
-                    setTimeout(() => this._osc('sine', 1047, 1760, 0.11, 0.08), 40);
+                    this._osc('sine', 523, 1047, 0.17, 0.13);
+                    this._osc('triangle', 784, 1568, 0.15, 0.10);
+                    this._osc('sine', 1047, 1760, 0.11, 0.07, 0.04);
                 } else if (skinId === 'eclipse') {
-                    this._osc('sine', 240, 640, 0.18, 0.16);
-                    this._osc('triangle', 540, 1280, 0.14, 0.11);
+                    this._osc('sine', 240, 640, 0.18, 0.14);
+                    this._osc('triangle', 540, 1280, 0.14, 0.10);
                 } else {
-                    this._osc('sine', 420, 880, 0.12, 0.18);
+                    this._osc('sine', 420, 880, 0.12, 0.15);
                     this._osc('triangle', 600, 1200, 0.08, 0.06);
                 }
             }
 
             playUnlock() {
-                const notes = [523, 659, 784, 1047, 1319];
+                const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
                 notes.forEach((f, i) => {
-                    setTimeout(() => this._osc('triangle', f, f * 1.06, 0.22, 0.14), i * 65);
+                    this._osc('triangle', f, f * 1.04, 0.22, 0.12, i * 0.062);
+                    this._osc('sine', f * 1.5, f * 1.52, 0.16, 0.05, i * 0.062);
                 });
             }
 
             playCloseCall() {
-                this._osc('sine', 740, 1110, 0.1, 0.13);
-                setTimeout(() => this._osc('triangle', 1110, 1480, 0.12, 0.11), 55);
+                this._osc('sine', 740, 1110, 0.1, 0.12);
+                this._osc('triangle', 1110, 1480, 0.12, 0.10, 0.055);
             }
 
             playLand(comboLevel) {
-                const base = 523 + Math.min(comboLevel, 8) * 75;
-                this._osc('sine', base, base * 1.5, 0.22, 0.18);
-                this._osc('triangle', base * 2, base * 2.5, 0.15, 0.07);
+                // Musical pentatonic progression for crisp, rewarding landing feedback
+                const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+                const idx = Math.max(0, Math.min(comboLevel - 1, scale.length - 1));
+                const base = scale[idx];
+                this._osc('sine', base, base * 1.08, 0.2, 0.16);
+                this._osc('triangle', base * 1.5, base * 1.56, 0.15, 0.07, 0.015);
+            }
+
+            playBonusLand() {
+                // Shimmering golden treasure chord arpeggio
+                const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
+                notes.forEach((f, i) => {
+                    this._osc('triangle', f, f * 1.03, 0.24, 0.13, i * 0.048);
+                    this._osc('sine', f * 2, f * 2.02, 0.16, 0.05, i * 0.048 + 0.01);
+                });
             }
 
             playGameOver() {
-                this._osc('sawtooth', 300, 50, 0.55, 0.2);
-                this._osc('square', 200, 30, 0.4, 0.08);
-                // Noise burst
-                if (!this.ready || this.isMuted) return;
+                // Warm filtered bass drop + soft whoosh
+                this._osc('triangle', 220, 48, 0.52, 0.20);
+                this._osc('sawtooth', 145, 36, 0.42, 0.09);
+                if (!this.ready || this._isEffectivelyMuted()) return;
                 const c = this.ctx, t = c.currentTime;
-                const len = c.sampleRate * 0.3;
+                const len = Math.floor(c.sampleRate * 0.28);
                 const buf = c.createBuffer(1, len, c.sampleRate);
                 const d = buf.getChannelData(0);
-                for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+                for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
                 const src = c.createBufferSource();
                 src.buffer = buf;
+                const filt = c.createBiquadFilter();
+                filt.type = 'lowpass';
+                filt.frequency.setValueAtTime(1400, t);
+                filt.frequency.exponentialRampToValueAtTime(180, t + 0.28);
                 const g = c.createGain();
-                g.gain.setValueAtTime(0.15, t);
-                g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-                src.connect(g); g.connect(c.destination);
+                g.gain.setValueAtTime(0.14, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+                src.connect(filt); filt.connect(g); g.connect(this.masterGain || c.destination);
                 src.start(t);
             }
 
             playPowerUp() {
-                const notes = [523, 659, 784, 1047];
+                const notes = [523.25, 659.25, 783.99, 1046.5];
                 notes.forEach((f, i) => {
-                    setTimeout(() => this._osc('sine', f, f * 1.2, 0.18, 0.14), i * 70);
+                    this._osc('sine', f, f * 1.12, 0.17, 0.12, i * 0.06);
                 });
             }
 
             playShieldBreak() {
-                this._osc('square', 500, 100, 0.3, 0.15);
-                this._osc('sawtooth', 800, 200, 0.25, 0.08);
+                this._osc('triangle', 540, 120, 0.28, 0.16);
+                this._osc('sine', 960, 260, 0.22, 0.09);
             }
 
             playCombo(level) {
                 const f = 660 + level * 110;
-                this._osc('sine', f, f * 1.3, 0.12, 0.12);
+                this._osc('sine', f, f * 1.25, 0.12, 0.11);
             }
 
             playStar() {
-                this._osc('sine', 880, 1320, 0.11, 0.13);
-                setTimeout(() => this._osc('triangle', 1320, 1760, 0.1, 0.09), 45);
+                this._osc('sine', 880, 1318.5, 0.11, 0.12);
+                this._osc('triangle', 1318.5, 1760, 0.11, 0.08, 0.045);
             }
 
             playFever() {
-                const notes = [587, 740, 880, 1175];
+                const notes = [587.33, 739.99, 880.0, 1174.66];
                 notes.forEach((f, i) => {
-                    setTimeout(() => this._osc('triangle', f, f * 1.12, 0.16, 0.12), i * 55);
+                    this._osc('triangle', f, f * 1.1, 0.17, 0.12, i * 0.052);
                 });
             }
         }
 
         const audio = new AudioSystem();
+
+        // Safe mobile haptic feedback (respects mute setting & browser support)
+        function haptic(pattern) {
+            if (audio.isMuted) return;
+            try {
+                if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                    navigator.vibrate(pattern);
+                }
+            } catch (e) { /* unsupported or blocked */ }
+        }
 
         const SVG_SOUND_ON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
         const SVG_SOUND_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
@@ -2493,8 +2661,7 @@
         renderMuteIcon();
         muteBtnHUD.addEventListener('click', (e) => {
             e.stopPropagation();
-            audio.isMuted = !audio.isMuted;
-            localStorage.setItem('orbitJumperMuted', audio.isMuted ? '1' : '0');
+            audio.setMuted(!audio.isMuted);
             renderMuteIcon();
         });
 
@@ -2642,6 +2809,19 @@
                 seed: 97
             }
         ];
+        const GOLDEN_BONUS_THEME = {
+            name: 'goldenBonus',
+            light: '#FFF4C2',
+            base: '#E8B238',
+            dark: '#3D2605',
+            cHigh: [255, 232, 148],
+            cMid: [218, 162, 48],
+            cLow: [92, 58, 14],
+            rimCol: [255, 240, 172],
+            orbitColor: '#F5C451',
+            style: 'cratered',
+            seed: 131
+        };
         const COLORS = PLANET_THEMES.map(t => t.orbitColor);
         const POWERUP_TYPES = ['shield', 'slow', 'double', 'magnet'];
 
@@ -4445,16 +4625,21 @@
                     this.speed = baseSpeed * (Math.random() > 0.5 ? 1 : -1);
                 }
 
-                // Pick a planet theme (avoid repeating the exact same theme twice in a row)
-                let themeIdx = opts.themeIdx !== undefined
-                    ? opts.themeIdx % PLANET_THEMES.length
-                    : Math.floor(Math.random() * PLANET_THEMES.length);
-                if (opts.themeIdx === undefined && themeIdx === lastPlanetThemeIdx) {
-                    themeIdx = (themeIdx + 1) % PLANET_THEMES.length;
+                // Pick a planet theme (allow explicit custom theme e.g. Golden Bonus Planet)
+                if (opts.theme) {
+                    this.theme = opts.theme;
+                } else {
+                    let themeIdx = opts.themeIdx !== undefined
+                        ? opts.themeIdx % PLANET_THEMES.length
+                        : Math.floor(Math.random() * PLANET_THEMES.length);
+                    if (opts.themeIdx === undefined && themeIdx === lastPlanetThemeIdx) {
+                        themeIdx = (themeIdx + 1) % PLANET_THEMES.length;
+                    }
+                    lastPlanetThemeIdx = themeIdx;
+                    this.theme = PLANET_THEMES[themeIdx];
                 }
-                lastPlanetThemeIdx = themeIdx;
-                this.theme = PLANET_THEMES[themeIdx];
                 this.color = this.theme.orbitColor;
+                this.isBonus = Boolean(opts.isBonus);
 
                 this.visited = isFirst;
                 this.phase = Math.random() * Math.PI * 2;
@@ -4691,13 +4876,43 @@
                 // Crisp, subtle dashed orbital guide ring around non-ringed planets (matches Stitch gameplay visual)
                 if (!this.hasRing()) {
                     ctx.save();
-                    ctx.strokeStyle = this.visited ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.24)';
-                    ctx.lineWidth = 1.25;
+                    if (this.isBonus && !this.visited) {
+                        ctx.strokeStyle = 'rgba(245, 196, 81, 0.56)';
+                        ctx.lineWidth = 1.65;
+                    } else {
+                        ctx.strokeStyle = this.visited ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.24)';
+                        ctx.lineWidth = 1.25;
+                    }
                     ctx.setLineDash([4, 5]);
                     ctx.beginPath();
                     ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
                     ctx.stroke();
                     ctx.setLineDash([]);
+                    ctx.restore();
+                }
+
+                // Golden Bonus Planet compact floating reward badge (+3 • ★4)
+                if (this.isBonus && !this.visited) {
+                    const bob = Math.sin(this.phase * 1.8) * 2.5;
+                    ctx.save();
+                    ctx.globalAlpha = 0.94 * this.opacity;
+                    ctx.font = '800 10px Outfit, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const badgeY = this.y - this.r - 12 + bob;
+                    ctx.fillStyle = 'rgba(14, 18, 30, 0.78)';
+                    ctx.beginPath();
+                    if (typeof ctx.roundRect === 'function') {
+                        ctx.roundRect(this.x - 24, badgeY - 8, 48, 16, 8);
+                    } else {
+                        ctx.rect(this.x - 24, badgeY - 8, 48, 16);
+                    }
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(245, 196, 81, 0.65)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.fillStyle = '#FFE48F';
+                    ctx.fillText('+3  ★4', this.x, badgeY + 0.5);
                     ctx.restore();
                 }
 
@@ -4792,6 +5007,76 @@
                 }
             }
 
+            drawAimLine(ctx) {
+                if (state !== 'PLAYING' || this.isJumping || !this.orbit) return;
+
+                const dx = Math.cos(this.drawAngle);
+                const dy = Math.sin(this.drawAngle);
+                const startDist = this.r * 1.45;
+                const sx = this.x + dx * startDist;
+                const sy = this.y + dy * startDist;
+
+                // Check if launch ray aligns with active targetOrbit or bonusOrbit
+                let alignedOrbit = null;
+                const candidates = [bonusOrbit, targetOrbit];
+                for (let i = 0; i < candidates.length; i++) {
+                    const o = candidates[i];
+                    if (!o || o.visited || o.opacity < 0.3) continue;
+                    const vx = o.x - this.x;
+                    const vy = o.y - this.y;
+                    const proj = vx * dx + vy * dy;
+                    if (proj <= 10) continue;
+                    const perpSq = (vx * vx + vy * vy) - proj * proj;
+                    const capR = o.r + this.r + Math.max(10, Math.min(16, o.r * 0.26));
+                    if (perpSq <= capR * capR) {
+                        alignedOrbit = o;
+                        break;
+                    }
+                }
+
+                const lineLen = alignedOrbit ? 72 : 54;
+                const ex = sx + dx * lineLen;
+                const ey = sy + dy * lineLen;
+
+                ctx.save();
+                const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+                if (alignedOrbit) {
+                    if (alignedOrbit.isBonus) {
+                        grad.addColorStop(0, 'rgba(255, 240, 172, 0.92)');
+                        grad.addColorStop(0.55, 'rgba(245, 196, 81, 0.55)');
+                        grad.addColorStop(1, 'rgba(245, 196, 81, 0)');
+                    } else {
+                        grad.addColorStop(0, 'rgba(255, 232, 152, 0.78)');
+                        grad.addColorStop(0.55, 'rgba(245, 196, 81, 0.40)');
+                        grad.addColorStop(1, 'rgba(245, 196, 81, 0)');
+                    }
+                    ctx.lineWidth = 2.1;
+                } else {
+                    grad.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+                    grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.14)');
+                    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.lineWidth = 1.45;
+                }
+
+                ctx.strokeStyle = grad;
+                ctx.lineCap = 'round';
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(sx, sy);
+                ctx.lineTo(ex, ey);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Subtle aligned tip pip for instant timing lock-on feel
+                if (alignedOrbit) {
+                    ctx.fillStyle = alignedOrbit.isBonus ? 'rgba(255, 240, 172, 0.95)' : 'rgba(255, 232, 152, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(sx + dx * 6, sy + dy * 6, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
             drawTrail(ctx) {
                 if (this.trail.length < 2) return;
                 const skin = getSkinConfig(selectedSkin);
@@ -4858,15 +5143,17 @@
                 // Juice: planet squash/bounce + shockwave ring + particles
                 orbit.bounce = 1;
                 const pr = orbit.getPlanetRadius();
-                shockwaves.push(new Shockwave(orbit.x, orbit.y, pr, pr + 46, isFever ? '#F5C451' : orbit.theme.light));
-                if (isFever) {
-                    shockwaves.push(new Shockwave(orbit.x, orbit.y, pr * 0.8, pr + 68, '#FF8A4C'));
+                const isBonusLanding = !orbit.visited && orbit.isBonus;
+                shockwaves.push(new Shockwave(orbit.x, orbit.y, pr, pr + (isBonusLanding ? 62 : 46), (isBonusLanding || isFever) ? '#F5C451' : orbit.theme.light));
+                if (isFever || isBonusLanding) {
+                    shockwaves.push(new Shockwave(orbit.x, orbit.y, pr * 0.8, pr + (isBonusLanding ? 82 : 68), isBonusLanding ? '#FFF4C2' : '#FF8A4C'));
                 }
 
-                for (let i = 0; i < (isFever ? 26 : 18); i++) {
-                    particles.push(new Particle(this.x, this.y, isFever ? '#F5C451' : orbit.color, 5.5, 2.0, 28));
+                const pCount = isBonusLanding ? 32 : (isFever ? 26 : 18);
+                for (let i = 0; i < pCount; i++) {
+                    particles.push(new Particle(this.x, this.y, (isBonusLanding || isFever) ? '#F5C451' : orbit.color, isBonusLanding ? 6.5 : 5.5, 2.0, isBonusLanding ? 34 : 28));
                 }
-                screenShake = isFever ? 13 : 9;
+                screenShake = isBonusLanding ? 15 : (isFever ? 13 : 9);
 
                 // Start unstable fade timer
                 if (orbit.type === 'unstable' && orbit.fadeTimer === null) {
@@ -4889,16 +5176,34 @@
                         floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 34, 'FEVER MODE!', '#F5C451', 20));
                     }
 
-                    const basePts = isFever ? 2 : 1;
+                    const basePts = orbit.isBonus ? (isFever ? 4 : 3) : (isFever ? 2 : 1);
                     const points = doubleActive ? basePts * 2 : basePts;
                     score += points;
                     scoreDisplay.innerText = score;
                     scoreDisplay.classList.add('pop');
                     setTimeout(() => scoreDisplay.classList.remove('pop'), 120);
 
-                    // Floating score feedback
-                    const popLabel = isFever ? `+${points} FEVER!` : `+${points}`;
-                    floatingTexts.push(new FloatingText(this.x, this.y - 18, popLabel, isFever ? '#FFE27A' : '#F4F7FA', isFever ? 17 : 15));
+                    // Golden Bonus Planet extra star jackpot (+4 ★)
+                    if (orbit.isBonus) {
+                        runStars += 4;
+                        totalStars += 4;
+                        localStorage.setItem('orbitJumperStars', totalStars);
+                        syncStatsUI();
+                        updateShopBadges();
+                        starHudWrap.classList.add('pop');
+                        setTimeout(() => starHudWrap.classList.remove('pop'), 160);
+                        floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 26, `GOLDEN! +${points}`, '#FFE48F', 18));
+                        floatingTexts.push(new FloatingText(this.x, this.y - 16, '+4 ★', '#F5C451', 15));
+                        audio.playBonusLand();
+                        haptic([15, 25, 32]);
+                        triggerHappyTime(0.7);
+                    } else {
+                        // Floating score feedback
+                        const popLabel = isFever ? `+${points} FEVER!` : `+${points}`;
+                        floatingTexts.push(new FloatingText(this.x, this.y - 18, popLabel, isFever ? '#FFE27A' : '#F4F7FA', isFever ? 17 : 15));
+                        audio.playLand(combo);
+                        haptic(isFever ? 18 : 12);
+                    }
 
                     // FAST HOP skill bonus (jumped within ~0.8s of landing)
                     if (didFastHop) {
@@ -4907,7 +5212,8 @@
                         localStorage.setItem('orbitJumperStars', totalStars);
                         syncStatsUI();
                         updateShopBadges();
-                        floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - 16, 'FAST HOP! +1 ★', '#7CDAB8', 14));
+                        haptic(8);
+                        floatingTexts.push(new FloatingText(orbit.x, orbit.y - pr - (orbit.isBonus ? 44 : 16), 'FAST HOP! +1 ★', '#7CDAB8', 14));
                     }
 
                     // Combo HUD badge (inside unified top-left score card)
@@ -4931,7 +5237,6 @@
                         isNewBest = true;
                     }
 
-                    audio.playLand(combo);
                     checkSkillUnlocks();
                     checkMissionComplete();
 
@@ -5027,7 +5332,8 @@
         let gameOverTime = 0;
         let isPaused = false;
         let showTutorial = false;
-        let targetOrbit = null; // The ONE orbit the player must land on
+        let targetOrbit = null; // Primary safe target orbit
+        let bonusOrbit = null;  // Optional high-risk / high-reward Golden Bonus Planet
 
         // Power-up states
         let hasShield = false;
@@ -5095,6 +5401,7 @@
             satellites = [];
             screenShake = 0;
             targetOrbit = null;
+            bonusOrbit = null;
 
             const firstOrbit = new Orbit(height * 0.60, true, 0);
             orbits.push(firstOrbit);
@@ -5120,6 +5427,7 @@
             if (pokiInitialized) {
                 PokiSDK.gameplayStart();
             }
+            audio.startMusic();
         }
 
         // =========================================
@@ -5201,6 +5509,35 @@
 
             orbits.push(newTarget);
             targetOrbit = newTarget;
+            bonusOrbit = null;
+
+            // Risk / Reward Golden Bonus Planet (spawns every ~5 planets on the opposite side)
+            if (step >= 4 && width >= 300 && (step % 5 === 0 || (step > 6 && Math.random() < 0.16))) {
+                const bonusR = Math.max(22, Math.min(28, 24 + Math.random() * 4));
+                const bonusPad = bonusR + 30;
+                const placeRight = newTarget.x < width * 0.5;
+                const minSep = newTarget.r + bonusR + 74;
+                let bonusX = placeRight
+                    ? Math.min(width - bonusPad, Math.max(newTarget.x + minSep, width * 0.66 + Math.random() * width * 0.16))
+                    : Math.max(bonusPad, Math.min(newTarget.x - minSep, width * 0.34 - Math.random() * width * 0.16));
+                const bonusGap = Math.min(gap + 10 + Math.random() * 24, maxGap);
+                const bonusY = fromOrbit.y - bonusGap;
+
+                const sepDist = Math.hypot(bonusX - newTarget.x, bonusY - newTarget.y);
+                if (sepDist >= newTarget.r + bonusR + 58) {
+                    const bonusSpeed = (speedVal * 1.24) * (Math.random() > 0.5 ? 1 : -1);
+                    bonusOrbit = new Orbit(bonusY, false, step, {
+                        r: bonusR,
+                        x: bonusX,
+                        speed: bonusSpeed,
+                        type: 'normal',
+                        theme: GOLDEN_BONUS_THEME,
+                        isBonus: true
+                    });
+                    bonusOrbit.isTarget = true;
+                    orbits.push(bonusOrbit);
+                }
+            }
 
             // Maybe spawn power-up, collectible stars & hazard satellites
             maybeSpawnPowerUp(newTarget, fromOrbit);
@@ -5286,7 +5623,9 @@
                 }
             }, 1500);
 
+            audio.setMusicPaused(true);
             audio.playGameOver();
+            haptic([45, 35, 70]);
         }
 
         // =========================================
@@ -5295,10 +5634,9 @@
         function tryRestart() {
             if (pokiInitialized && deathCount >= 3) {
                 console.log("Poki SDK: Requesting Commercial Break (3 deaths reached)...");
-                const prevMuted = audio.isMuted;
-                audio.isMuted = true;
+                audio.setAdMute(true);
                 PokiSDK.commercialBreak().then(() => {
-                    audio.isMuted = prevMuted;
+                    audio.setAdMute(false);
                     console.log("Poki SDK: Commercial Break finished or skipped by Poki cooldown.");
                     deathCount = 0;
                     initGame();
@@ -5321,6 +5659,12 @@
             hasRevived = true;
             shieldIndicator.classList.remove('hidden');
 
+            if (bonusOrbit) {
+                bonusOrbit.isTarget = false;
+                bonusOrbit.visited = true;
+                bonusOrbit = null;
+            }
+
             if (targetOrbit) {
                 player.attach(targetOrbit);
                 generateNextTarget(targetOrbit);
@@ -5337,6 +5681,7 @@
             if (pokiInitialized) {
                 PokiSDK.gameplayStart();
             }
+            audio.startMusic();
         }
 
         function handleInput() {
@@ -5601,10 +5946,9 @@
         adStarsBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (!pokiInitialized) return;
-            const prevMuted = audio.isMuted;
-            audio.isMuted = true;
+            audio.setAdMute(true);
             PokiSDK.rewardedBreak().then((success) => {
-                audio.isMuted = prevMuted;
+                audio.setAdMute(false);
                 if (success) {
                     totalStars += 25;
                     localStorage.setItem('orbitJumperStars', totalStars);
@@ -5625,6 +5969,7 @@
         function togglePause() {
             if (state !== 'PLAYING') return;
             isPaused = !isPaused;
+            audio.setMusicPaused(isPaused);
             if (isPaused) {
                 pauseScreen.classList.remove('hidden');
             } else {
@@ -5702,6 +6047,8 @@
             satellites = [];
             player = null;
             targetOrbit = null;
+            bonusOrbit = null;
+            audio.setMusicPaused(true);
 
             gameOverScreen.classList.add('hidden');
             pauseScreen.classList.add('hidden');
@@ -5733,10 +6080,9 @@
         reviveBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (pokiInitialized) {
-                const prevMuted = audio.isMuted;
-                audio.isMuted = true;
+                audio.setAdMute(true);
                 PokiSDK.rewardedBreak().then((success) => {
-                    audio.isMuted = prevMuted;
+                    audio.setAdMute(false);
                     if (success) {
                         revivePlayer();
                     }
@@ -5792,10 +6138,9 @@
                 if (pendingBoosts.has(type)) return;
 
                 if (pokiInitialized) {
-                    const prevMuted = audio.isMuted;
-                    audio.isMuted = true;
+                    audio.setAdMute(true);
                     PokiSDK.rewardedBreak().then((success) => {
-                        audio.isMuted = prevMuted;
+                        audio.setAdMute(false);
                         if (success) {
                             pendingBoosts.add(type);
                             audio.playPowerUp();
@@ -5854,6 +6199,7 @@
         // =========================================
         function activatePowerUp(type, durationFrames = 480) {
             audio.playPowerUp();
+            haptic([10, 20, 14]);
 
             if (type === 'shield') {
                 hasShield = true;
@@ -5977,6 +6323,7 @@
                             hasShield = false;
                             shieldIndicator.classList.add('hidden');
                             audio.playShieldBreak();
+                            haptic([20, 30, 35]);
                             sat.destroyed = true;
                             shockwaves.push(new Shockwave(sat.x, sat.y, 6, 38, '#6EC2FF'));
                             floatingTexts.push(new FloatingText(sat.x, sat.y - 16, 'SHIELD SMASH!', '#9EDEFF', 15));
@@ -6020,6 +6367,7 @@
                     starHudWrap.classList.add('pop');
                     setTimeout(() => starHudWrap.classList.remove('pop'), 140);
                     audio.playStar();
+                    haptic(8);
                     floatingTexts.push(new FloatingText(sc.x, sc.y - 10, '+1 ★', '#F5C451', 15));
                     for (let j = 0; j < 10; j++) {
                         particles.push(new Particle(sc.x, sc.y, '#F5C451', 4, 1.8, 22));
@@ -6045,31 +6393,55 @@
 
             // Camera
             let focusY = player.y;
+            const highestTargetY = Math.min(
+                targetOrbit ? targetOrbit.y : Infinity,
+                bonusOrbit ? bonusOrbit.y : Infinity
+            );
             if (player.orbit) {
                 focusY = player.orbit.y;
-            } else if (targetOrbit && player.y < targetOrbit.y) {
-                // If player flies PAST the target, lock camera to target so player flies off screen
-                focusY = targetOrbit.y;
+            } else if (highestTargetY < Infinity && player.y < highestTargetY) {
+                // If player flies PAST all active targets, lock camera so player flies off screen
+                focusY = highestTargetY;
             }
             const desiredCam = -focusY + height * 0.60;
             if (desiredCam > targetCameraY) targetCameraY = desiredCam;
             cameraY += (targetCameraY - cameraY) * Math.min(0.1 * dt, 1);
 
-            // Collision detection — ONLY check the target orbit
-            if (player.isJumping && targetOrbit) {
+            // Collision detection — check active targetOrbit & optional Golden Bonus Planet
+            if (player.isJumping && (targetOrbit || bonusOrbit)) {
                 let attached = false;
-                if (targetOrbit.opacity >= 0.3) {
-                    const dx = player.x - targetOrbit.x;
-                    const dy = player.y - targetOrbit.y;
+                let landedOrbit = null;
+                let bestDist = Infinity;
+
+                const candidates = [bonusOrbit, targetOrbit];
+                for (let i = 0; i < candidates.length; i++) {
+                    const cand = candidates[i];
+                    if (!cand || cand.opacity < 0.3) continue;
+                    const dx = player.x - cand.x;
+                    const dy = player.y - cand.y;
                     const dist = Math.sqrt(dx * dx + dy * dy);
                     // Forgiving Poki-style attachment tolerance
-                    const tolerance = Math.max(12, Math.min(18, targetOrbit.r * 0.28));
-                    if (dist < targetOrbit.r + player.r + tolerance) {
-                        player.attach(targetOrbit);
-                        attached = true;
-                        // Generate the next target from the orbit we just landed on
-                        generateNextTarget(targetOrbit);
+                    const tolerance = Math.max(12, Math.min(18, cand.r * 0.28));
+                    if (dist < cand.r + player.r + tolerance && dist < bestDist) {
+                        bestDist = dist;
+                        landedOrbit = cand;
                     }
+                }
+
+                if (landedOrbit) {
+                    // Gracefully fade out the unchosen sibling planet
+                    const unchosen = (landedOrbit === bonusOrbit) ? targetOrbit : bonusOrbit;
+                    if (unchosen && unchosen !== landedOrbit) {
+                        unchosen.isTarget = false;
+                        unchosen.visited = true;
+                        unchosen.fadeTimer = 28;
+                        unchosen.fadeMax = 28;
+                    }
+                    bonusOrbit = null;
+                    player.attach(landedOrbit);
+                    attached = true;
+                    // Generate the next target from the orbit we just landed on
+                    generateNextTarget(landedOrbit);
                 }
 
                 if (!attached) {
@@ -6085,6 +6457,7 @@
                             hasShield = false;
                             shieldIndicator.classList.add('hidden');
                             audio.playShieldBreak();
+                            haptic([20, 30, 35]);
 
                             // Shield break particles
                             for (let i = 0; i < 25; i++) {
@@ -6092,7 +6465,14 @@
                             }
                             screenShake = 15;
 
-                            // Snap to the target orbit (since it's the only one)
+                            // Snap to the safe target orbit & clear any unchosen bonus planet
+                            if (bonusOrbit) {
+                                bonusOrbit.isTarget = false;
+                                bonusOrbit.visited = true;
+                                bonusOrbit.fadeTimer = 20;
+                                bonusOrbit.fadeMax = 20;
+                                bonusOrbit = null;
+                            }
                             if (targetOrbit) {
                                 player.attach(targetOrbit);
                                 generateNextTarget(targetOrbit);
@@ -6107,13 +6487,13 @@
             }
 
             // Garbage collection: remove old orbits far below screen
-            // Always keep player's orbit and the target
+            // Always keep player's orbit, targetOrbit, and active bonusOrbit
             orbits = orbits.filter(o => {
-                if (o === targetOrbit) return true;
+                if (o === targetOrbit || o === bonusOrbit) return true;
                 if (player && o === player.orbit) return true;
                 if (o.y > -cameraY + height + 300) return false;
-                // Remove faded unstable orbits
-                if (o.type === 'unstable' && o.fadeTimer !== null && o.fadeTimer <= -30) return false;
+                // Remove faded unstable or unchosen sibling orbits
+                if (o.fadeTimer !== null && o.fadeTimer <= -10 && !o.isTarget) return false;
                 return true;
             });
             powerUpItems = powerUpItems.filter(p => p.y < -cameraY + height + 300);
@@ -6137,6 +6517,7 @@
             starHudWrap.classList.add('pop');
             setTimeout(() => starHudWrap.classList.remove('pop'), 140);
             audio.playCloseCall();
+            haptic(8);
             floatingTexts.push(new FloatingText(player.x, player.y - 22, 'CLOSE CALL! +2 ★', '#FFE27A', 15));
             for (let j = 0; j < 10; j++) {
                 particles.push(new Particle(player.x, player.y, '#FFE27A', 4, 1.7, 20));
@@ -6250,18 +6631,20 @@
 
             // Draw orbits
             orbits.forEach(o => {
-                // Soft breathing atmospheric glow behind the TARGET planet (no outer ring line)
-                if (o === nextTarget && !o.visited) {
+                // Soft breathing atmospheric glow behind TARGET or GOLDEN BONUS planet
+                if ((o === nextTarget || o === bonusOrbit) && !o.visited) {
                     const pr = o.getPlanetRadius();
-                    const pulse = 0.14 + 0.08 * Math.sin(timestamp * 0.005);
-                    const targetHalo = ctx.createRadialGradient(o.x, o.y, pr * 0.9, o.x, o.y, pr + 26);
-                    targetHalo.addColorStop(0, o.theme.light + '55');
-                    targetHalo.addColorStop(1, o.theme.light + '00');
+                    const isGolden = o.isBonus;
+                    const pulse = (isGolden ? 0.22 : 0.14) + (isGolden ? 0.11 : 0.08) * Math.sin(timestamp * (isGolden ? 0.007 : 0.005));
+                    const haloRad = pr + (isGolden ? 34 : 26);
+                    const targetHalo = ctx.createRadialGradient(o.x, o.y, pr * 0.85, o.x, o.y, haloRad);
+                    targetHalo.addColorStop(0, (isGolden ? '#FFE48F' : o.theme.light) + (isGolden ? '78' : '55'));
+                    targetHalo.addColorStop(1, (isGolden ? '#F5C451' : o.theme.light) + '00');
                     ctx.save();
-                    ctx.globalAlpha = pulse * 3 * o.opacity;
+                    ctx.globalAlpha = Math.min(1, pulse * 3) * o.opacity;
                     ctx.fillStyle = targetHalo;
                     ctx.beginPath();
-                    ctx.arc(o.x, o.y, pr + 26, 0, Math.PI * 2);
+                    ctx.arc(o.x, o.y, haloRad, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
@@ -6282,8 +6665,11 @@
             particles.forEach(p => p.draw(ctx));
             ctx.globalCompositeOperation = 'source-over';
 
-            // Draw player & ribbon trail (or live Start screen demo ship)
+            // Draw player, short aim preview line & ribbon trail (or live Start screen demo ship)
             if (activeShip && state !== 'GAMEOVER' && !playerBehindPlanet) {
+                if (activeShip === player && activeShip.drawAimLine) {
+                    activeShip.drawAimLine(ctx);
+                }
                 activeShip.drawTrail(ctx);
                 activeShip.draw(ctx);
             }
